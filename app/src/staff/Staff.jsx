@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  CalendarDays, Stethoscope, FlaskConical, Receipt, Pill, Users, Wallet,
+  CalendarOff, UserRound, Inbox, BarChart3, LogOut, Home, Loader2, Lock,
+} from 'lucide-react'
+import { auth } from '../lib/api'
+import { CLINIC } from '../data/clinic'
+import AppointmentsTab from './tabs/Appointments'
+import VisitsTab from './tabs/Visits'
+import OrdersTab from './tabs/Orders'
+import InvoicesTab from './tabs/Invoices'
+import PharmacyTab from './tabs/Pharmacy'
+import EmployeesTab from './tabs/Employees'
+import PayrollTab from './tabs/Payroll'
+import LeavesTab from './tabs/Leaves'
+import PatientsTab from './tabs/Patients'
+import MessagesTab from './tabs/Messages'
+import ReportsTab from './tabs/Reports'
+
+const TABS = [
+  { id: 'appointments', label: 'المواعيد', icon: CalendarDays, roles: ['admin', 'reception', 'doctor'], C: AppointmentsTab },
+  { id: 'visits', label: 'الزيارات', icon: Stethoscope, roles: ['admin', 'reception', 'doctor'], C: VisitsTab },
+  { id: 'orders', label: 'التحاليل والأشعة', icon: FlaskConical, roles: ['admin', 'doctor'], C: OrdersTab },
+  { id: 'invoices', label: 'الفواتير', icon: Receipt, roles: ['admin', 'reception'], C: InvoicesTab },
+  { id: 'pharmacy', label: 'الصيدلية', icon: Pill, roles: ['admin'], C: PharmacyTab },
+  { id: 'patients', label: 'المرضى', icon: UserRound, roles: ['admin', 'reception', 'doctor'], C: PatientsTab },
+  { id: 'employees', label: 'الموظفون', icon: Users, roles: ['admin'], C: EmployeesTab },
+  { id: 'payroll', label: 'المرتبات', icon: Wallet, roles: ['admin'], C: PayrollTab },
+  { id: 'leaves', label: 'الإجازات', icon: CalendarOff, roles: ['admin'], C: LeavesTab },
+  { id: 'messages', label: 'الرسائل', icon: Inbox, roles: ['admin', 'reception'], C: MessagesTab },
+  { id: 'reports', label: 'التقارير', icon: BarChart3, roles: ['admin'], C: ReportsTab },
+]
+
+const ROLE_LABEL = { admin: 'مدير النظام', doctor: 'طبيب', reception: 'استقبال' }
+
+export default function Staff() {
+  const [user, setUser] = useState(null)
+  const [checking, setChecking] = useState(true)
+  const [tab, setTab] = useState('appointments')
+
+  useEffect(() => {
+    auth.me()
+      .then((r) => setUser(r.user))
+      .catch(() => setUser(null))
+      .finally(() => setChecking(false))
+  }, [])
+
+  if (checking) {
+    return <div className="min-h-screen grid place-items-center text-primary"><Loader2 className="animate-spin" size={32} /></div>
+  }
+  if (!user) return <Login onLogin={setUser} />
+
+  const tabs = TABS.filter((t) => t.roles.includes(user.role))
+  const active = tabs.find((t) => t.id === tab) || tabs[0]
+  const ActiveC = active.C
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <header className="bg-primary text-white shadow-lg sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+          <div className="font-display font-bold text-lg">{CLINIC.name}</div>
+          <span className="text-white/50 text-xs hidden sm:inline">لوحة الموظفين</span>
+          <div className="ms-auto flex items-center gap-2">
+            <span className="text-xs bg-white/12 rounded-full px-3 py-1.5">{user.name} · {ROLE_LABEL[user.role]}</span>
+            <Link to="/" className="p-2 rounded-lg hover:bg-white/12" title="الموقع العام"><Home size={17} /></Link>
+            <button
+              onClick={() => auth.logout().finally(() => setUser(null))}
+              className="p-2 rounded-lg hover:bg-white/12" title="تسجيل الخروج">
+              <LogOut size={17} />
+            </button>
+          </div>
+        </div>
+        <nav className="max-w-7xl mx-auto px-2 pb-2 flex gap-1 overflow-x-auto">
+          {tabs.map((t) => {
+            const Icon = t.icon
+            const on = t.id === active.id
+            return (
+              <button key={t.id} onClick={() => setTab(t.id)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${on ? 'bg-white text-primary' : 'text-white/75 hover:bg-white/10'}`}>
+                <Icon size={14} /> {t.label}
+              </button>
+            )
+          })}
+        </nav>
+      </header>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+        <ActiveC user={user} />
+      </main>
+    </div>
+  )
+}
+
+function Login({ onLogin }) {
+  const [form, setForm] = useState({ username: '', password: '' })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(e) {
+    e.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      const r = await auth.login(form.username.trim().toLowerCase(), form.password)
+      onLogin(r.user)
+    } catch (err) {
+      setError(err.message || 'تعذر تسجيل الدخول')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen grid place-items-center p-4 paper">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-6">
+          <div className="w-16 h-16 mx-auto rounded-3xl bg-primary text-white grid place-items-center shadow-xl mb-3"><Lock size={26} /></div>
+          <h1 className="font-display font-bold text-2xl text-primary">{CLINIC.name}</h1>
+          <p className="text-sm text-primary/60 mt-1">دخول الموظفين</p>
+        </div>
+        <form onSubmit={submit} className="bg-white rounded-2xl shadow-xl border border-primary/10 p-6 space-y-4">
+          <label className="block">
+            <span className="block text-xs font-semibold text-primary/70 mb-1">اسم المستخدم</span>
+            <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })}
+              className="w-full rounded-xl border border-primary/15 px-3 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/15"
+              autoComplete="username" dir="ltr" placeholder="admin / doctor / reception" />
+          </label>
+          <label className="block">
+            <span className="block text-xs font-semibold text-primary/70 mb-1">كلمة المرور</span>
+            <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
+              className="w-full rounded-xl border border-primary/15 px-3 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/15"
+              autoComplete="current-password" dir="ltr" />
+          </label>
+          {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
+          <button disabled={busy}
+            className="w-full py-2.5 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary/90 transition disabled:opacity-50 inline-flex items-center justify-center gap-2">
+            {busy && <Loader2 size={15} className="animate-spin" />} دخول
+          </button>
+          <p className="text-[11px] text-primary/40 text-center leading-relaxed">
+            حسابات تجريبية: admin / doctor / reception
+          </p>
+        </form>
+        <div className="text-center mt-4">
+          <Link to="/" className="text-xs text-primary/60 hover:text-primary font-semibold">← العودة للموقع</Link>
+        </div>
+      </div>
+    </div>
+  )
+}

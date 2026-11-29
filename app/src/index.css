@@ -1,0 +1,62 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body {
+  overscroll-behavior: none;
+}
+
+:root {
+  --color-bg: 251 248 242;        /* warm cream */
+  --color-primary: 14 92 79;      /* deep emerald */
+  --color-secondary: 201 162 39;  /* muted gold */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+  background-color: rgb(var(--color-bg));
+  color: #15302b;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: 'Noto Kufi Arabic', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+::-webkit-scrollbar { display: none; }
+html { scrollbar-width: none; }
+
+/* soft paper texture for sections */
+.paper {
+  background-image:
+    radial-gradient(circle at 15% 20%, rgba(14, 92, 79, 0.05), transparent 45%),
+    radial-gradient(circle at 85% 0%, rgba(201, 162, 39, 0.10), transparent 40%);
+}
+
+.hairline {
+  background-image: linear-gradient(to left, transparent, rgba(14, 92, 79, 0.18), transparent);
+}
+
+.arch {
+  border-radius: 999px 999px 28px 28px;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.rise {
+  animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

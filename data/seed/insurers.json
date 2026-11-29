@@ -1,0 +1,42 @@
+[
+ {
+  "code": "INS-MISR",
+  "name": "مصر للتأمين",
+  "status": "سارية",
+  "contact": "02 2345 1100",
+  "coverage": "80%",
+  "createdAt": "2026-11-29T11:39:24.045762+00:00"
+ },
+ {
+  "code": "INS-ALLIANZ",
+  "name": "أليانز",
+  "status": "سارية",
+  "contact": "02 2345 2200",
+  "coverage": "90%",
+  "createdAt": "2026-11-29T11:39:24.045762+00:00"
+ },
+ {
+  "code": "INS-METLIFE",
+  "name": "ميت لايف",
+  "status": "سارية",
+  "contact": "02 2345 3300",
+  "coverage": "75%",
+  "createdAt": "2026-11-29T11:39:24.045762+00:00"
+ },
+ {
+  "code": "INS-BUPA",
+  "name": "بوبا",
+  "status": "سارية",
+  "contact": "02 2345 5500",
+  "coverage": "95%",
+  "createdAt": "2026-11-29T11:39:24.045762+00:00"
+ },
+ {
+  "code": "INS-AXA",
+  "name": "أكسا",
+  "status": "سارية",
+  "contact": "02 2345 4400",
+  "coverage": "85%",
+  "createdAt": "2026-11-29T11:39:24.045762+00:00"
+ }
+]

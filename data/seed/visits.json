@@ -1,0 +1,80 @@
+[
+ {
+  "visitId": "VS-1003",
+  "mrn": "MRN-1001",
+  "patientName": "مريم عبد الحميد",
+  "doctor": "د. محمد رأفت",
+  "specialty": "باطنة",
+  "date": "2026-11-18",
+  "stage": "تم",
+  "vitals": {
+   "bp": "",
+   "pulse": "",
+   "temp": "",
+   "weight": ""
+  },
+  "complaint": "",
+  "diagnosis": "متابعة سكر ودهون",
+  "prescription": "",
+  "followUp": "",
+  "payment": "نقدي",
+  "insurer": null,
+  "amount": 400,
+  "status": "مدفوع",
+  "orders": [
+   "LAB-0003",
+   "RAD-0002"
+  ],
+  "createdAt": "2026-11-29T11:39:51.251864+00:00"
+ },
+ {
+  "visitId": "VS-1002",
+  "mrn": "MRN-1012",
+  "patientName": "طارق مسعود",
+  "doctor": "د. هالة عبد الحميد",
+  "specialty": "قلب",
+  "date": "2026-11-11",
+  "stage": "جاري",
+  "vitals": {
+   "bp": "",
+   "pulse": "",
+   "temp": "",
+   "weight": ""
+  },
+  "complaint": "",
+  "diagnosis": "ارتفاع ضغط متابعة",
+  "prescription": "",
+  "followUp": "",
+  "payment": "تأمين",
+  "insurer": "أليانز",
+  "amount": 500,
+  "status": "غير مدفوع",
+  "orders": [],
+  "createdAt": "2026-11-29T11:39:51.251864+00:00"
+ },
+ {
+  "visitId": "VS-1001",
+  "mrn": "MRN-1004",
+  "patientName": "يوسف كمال",
+  "doctor": "د. سامح فؤاد",
+  "specialty": "أطفال",
+  "date": "2026-11-04",
+  "stage": "تم",
+  "vitals": {
+   "bp": "",
+   "pulse": "",
+   "temp": "",
+   "weight": ""
+  },
+  "complaint": "",
+  "diagnosis": "التهاب حلق بسيط",
+  "prescription": "",
+  "followUp": "",
+  "payment": "نقدي",
+  "insurer": null,
+  "amount": 350,
+  "status": "مدفوع",
+  "orders": [],
+  "createdAt": "2026-11-29T11:39:51.251864+00:00"
+ }
+]

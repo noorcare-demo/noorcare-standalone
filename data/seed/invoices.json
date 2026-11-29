@@ -1,0 +1,75 @@
+[
+ {
+  "id": "INV-1001",
+  "visitId": "VS-1003",
+  "mrn": "MRN-1001",
+  "patientName": "مريم عبد الحميد",
+  "date": "2026-11-18",
+  "lines": [
+   {
+    "label": "كشف باطنة - د. محمد رأفت",
+    "qty": 1,
+    "price": 400
+   },
+   {
+    "label": "HbA1c (تحليل)",
+    "qty": 1,
+    "price": 250
+   },
+   {
+    "label": "سونار بطن وحوض (أشعة)",
+    "qty": 1,
+    "price": 350
+   }
+  ],
+  "subtotal": 1000,
+  "vat": 140,
+  "total": 1140,
+  "kind": "نقدي",
+  "insurer": null,
+  "status": "مدفوعة",
+  "createdAt": "2026-11-29T11:39:51.251864+00:00"
+ },
+ {
+  "id": "INV-1002",
+  "visitId": "VS-1002",
+  "mrn": "MRN-1012",
+  "patientName": "طارق مسعود",
+  "date": "2026-11-11",
+  "lines": [
+   {
+    "label": "كشف قلب - د. هالة عبد الحميد",
+    "qty": 1,
+    "price": 500
+   }
+  ],
+  "subtotal": 500,
+  "vat": 70,
+  "total": 570,
+  "kind": "تأمين",
+  "insurer": "أليانز",
+  "status": "غير مدفوعة",
+  "createdAt": "2026-11-29T11:39:51.251864+00:00"
+ },
+ {
+  "id": "INV-1003",
+  "visitId": "VS-1001",
+  "mrn": "MRN-1004",
+  "patientName": "يوسف كمال",
+  "date": "2026-11-04",
+  "lines": [
+   {
+    "label": "كشف أطفال - د. سامح فؤاد",
+    "qty": 1,
+    "price": 350
+   }
+  ],
+  "subtotal": 350,
+  "vat": 49,
+  "total": 399,
+  "kind": "نقدي",
+  "insurer": null,
+  "status": "مدفوعة",
+  "createdAt": "2026-11-29T11:39:51.251864+00:00"
+ }
+]

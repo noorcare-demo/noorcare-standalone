@@ -1,0 +1,432 @@
+#!/usr/bin/env node
+/**
+ * مجمع النور الطبي — خادم مستقل بدون أي اعتماد خارجي (Node 18+ فقط).
+ * Serves the built frontend from app/dist and a small JSON REST API.
+ * Data lives in data/db.json (created from data/seed on first run).
+ */
+'use strict'
+
+const http = require('http')
+const fs = require('fs')
+const path = require('path')
+const crypto = require('crypto')
+
+const ROOT = path.join(__dirname, '..')
+const DATA_DIR = path.join(ROOT, 'data')
+const DB_FILE = path.join(DATA_DIR, 'db.json')
+const SEED_DIR = path.join(DATA_DIR, 'seed')
+const DIST_DIR = path.join(ROOT, 'app', 'dist')
+const PORT = Number(process.env.PORT || 8080)
+const HOST = process.env.HOST || '0.0.0.0'
+
+// ---------------------------------------------------------------- data store
+const COLLECTIONS = ['patients', 'visits', 'orders', 'pharmacy', 'payroll', 'leaves',
+  'employees', 'insurers', 'messages', 'bookings', 'invoices']
+
+let db = null
+
+function loadDb() {
+  if (fs.existsSync(DB_FILE)) {
+    db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))
+  } else {
+    db = {}
+    for (const c of COLLECTIONS) {
+      const f = path.join(SEED_DIR, `${c}.json`)
+      db[c] = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []
+    }
+    db.users = seedUsers()
+    db.sessions = {}
+    saveDb()
+    console.log('[db] seeded from data/seed into data/db.json')
+  }
+  if (!db.users) db.users = seedUsers()
+  if (!db.sessions) db.sessions = {}
+}
+
+let saveTimer = null
+function saveDb() {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    const tmp = DB_FILE + '.tmp'
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 1))
+    fs.renameSync(tmp, DB_FILE)
+  }, 150)
+}
+
+// ------------------------------------------------------------------- helpers
+function hashPassword(pw, salt) {
+  salt = salt || crypto.randomBytes(16).toString('hex')
+  const hash = crypto.scryptSync(String(pw), salt, 32).toString('hex')
+  return { salt, hash }
+}
+
+function seedUsers() {
+  const mk = (username, password, role, name) => {
+    const { salt, hash } = hashPassword(password)
+    return { username, salt, hash, role, name }
+  }
+  return [
+    mk('admin', process.env.ADMIN_PASSWORD || 'admin123', 'admin', 'مدير النظام'),
+    mk('doctor', process.env.DOCTOR_PASSWORD || 'doctor123', 'doctor', 'د. محمد رأفت'),
+    mk('reception', process.env.RECEPTION_PASSWORD || 'reception123', 'reception', 'موظف الاستقبال'),
+  ]
+}
+
+function verify(user, password) {
+  const h = crypto.scryptSync(String(password), user.salt, 32)
+  const expected = Buffer.from(user.hash, 'hex')
+  return h.length === expected.length && crypto.timingSafeEqual(h, expected)
+}
+
+function newToken() { return crypto.randomBytes(24).toString('hex') }
+
+function publicUser(u) { return { username: u.username, role: u.role, name: u.name } }
+
+// id generators --------------------------------------------------------
+function nextId(rows, field, prefix, width) {
+  let max = 0
+  for (const r of rows) {
+    const m = String(r[field] || '').match(/(\d+)$/)
+    if (m) max = Math.max(max, parseInt(m[1], 10))
+  }
+  return prefix + String(max + 1).padStart(width, '0')
+}
+
+const ID_RULES = {
+  patients: ['mrn', 'MRN-', 4], visits: ['visitId', 'VS-', 4], orders: ['orderNo', null, 4],
+  bookings: ['ref', 'BK-', 4], invoices: ['id', 'INV-', 4], leaves: ['leaveId', 'LV-', 3],
+  payroll: ['payslipId', 'PS-', 3], employees: ['empId', 'EMP-', 3], pharmacy: ['sku', 'PH-', 3],
+  messages: ['id', 'MSG-', 4],
+}
+
+function assignId(collection, row) {
+  const rule = ID_RULES[collection]
+  if (!rule) { row.id = row.id || crypto.randomUUID(); return }
+  const [field, prefix, width] = rule
+  if (row[field]) return
+  if (collection === 'orders') {
+    const prefix = row.type === 'أشعة' ? 'RAD-' : 'LAB-'
+    row.orderNo = nextId(db.orders.filter((o) => String(o.orderNo).startsWith(prefix)), 'orderNo', prefix, 4)
+    return
+  }
+  row[field] = nextId(db[collection], field, prefix, width)
+}
+
+function rowId(collection, row) {
+  const rule = ID_RULES[collection]
+  return rule ? row[rule[0]] : row.id
+}
+
+// ------------------------------------------------------------- permissions
+// role -> {collection: 'rw' | 'r'}; missing collection = no access
+const ACL = {
+  admin: { '*': 'rw' },
+  reception: {
+    patients: 'rw', bookings: 'rw', visits: 'rw', invoices: 'rw',
+    messages: 'r', orders: 'r', insurers: 'r', pharmacy: 'r', employees: 'r',
+  },
+  doctor: {
+    visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r',
+    insurers: 'r', pharmacy: 'r',
+  },
+}
+
+function can(user, collection, write) {
+  if (!user) return false
+  const acl = ACL[user.role] || {}
+  const level = acl[collection] || acl['*']
+  if (!level) return false
+  return write ? level === 'rw' : true
+}
+
+// actions only admin/reception/doctor may call, with their own checks
+const ACTION_ROLES = {
+  'dispense': ['admin', 'reception'],
+  'payroll-run': ['admin'],
+  'order-advance': ['admin', 'doctor'],
+  'invoice-from-visit': ['admin', 'reception'],
+}
+
+// ------------------------------------------------------------------ http
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png',
+  '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+}
+
+function send(res, status, body, headers = {}) {
+  const isObj = body !== null && typeof body === 'object' && !Buffer.isBuffer(body)
+  const data = isObj ? JSON.stringify(body) : body
+  res.writeHead(status, {
+    'Content-Type': isObj ? 'application/json; charset=utf-8' : (headers['Content-Type'] || 'text/plain; charset=utf-8'),
+    ...headers,
+  })
+  res.end(data)
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = ''
+    req.on('data', (c) => {
+      raw += c
+      if (raw.length > 2e6) { reject(new Error('body too large')); req.destroy() }
+    })
+    req.on('end', () => {
+      if (!raw) return resolve({})
+      try { resolve(JSON.parse(raw)) } catch { reject(new Error('invalid JSON')) }
+    })
+    req.on('error', reject)
+  })
+}
+
+function getSessionUser(req) {
+  const cookie = req.headers.cookie || ''
+  const m = cookie.match(/(?:^|;\s*)nc_session=([a-f0-9]+)/)
+  if (!m) return null
+  const s = db.sessions[m[1]]
+  if (!s || s.expires < Date.now()) return null
+  return db.users.find((u) => u.username === s.username) || null
+}
+
+function matches(row, filters) {
+  for (const [k, v] of Object.entries(filters)) {
+    if (v === undefined || v === null || v === '') continue
+    if (String(row[k]) !== String(v)) return false
+  }
+  return true
+}
+
+// --------------------------------------------------------------- actions
+const ORDER_FLOW = ['تم الطلب', 'مع الفني', 'جاري التنفيذ', 'النتيجة جاهزة', 'تمت الطباعة', 'تم التسليم للمريض']
+
+function runAction(name, body, user) {
+  if (name === 'order-advance') {
+    const o = db.orders.find((x) => x.orderNo === body.orderNo)
+    if (!o) return [404, { error: 'الطلب غير موجود' }]
+    const i = ORDER_FLOW.indexOf(o.status)
+    o.status = body.status && ORDER_FLOW.includes(body.status)
+      ? body.status
+      : ORDER_FLOW[Math.min(i + 1, ORDER_FLOW.length - 1)]
+    if (body.result !== undefined) o.result = body.result
+    o.updatedAt = new Date().toISOString()
+    saveDb()
+    return [200, o]
+  }
+
+  if (name === 'dispense') {
+    const item = db.pharmacy.find((x) => x.sku === body.sku)
+    if (!item) return [404, { error: 'الصنف غير موجود' }]
+    const qty = Math.max(1, parseInt(body.qty, 10) || 1)
+    if (item.qty < qty) return [400, { error: `الرصيد غير كافٍ (المتاح ${item.qty})` }]
+    item.qty -= qty
+    item.updatedAt = new Date().toISOString()
+    saveDb()
+    return [200, item]
+  }
+
+  if (name === 'payroll-run') {
+    const month = body.month // 'YYYY-MM'
+    if (!/^\d{4}-\d{2}$/.test(String(month || ''))) return [400, { error: 'صيغة الشهر غير صحيحة' }]
+    if (db.payroll.some((p) => p.month === month)) return [400, { error: 'مرتبات هذا الشهر مولدة بالفعل' }]
+    const [y, m] = month.split('-').map(Number)
+    const runId = `PR-${y}-${String(m).padStart(2, '0')}`
+    let n = 0
+    const slips = db.employees.map((e) => {
+      const basic = Number(e.salary) || 0
+      const allowance = Math.round(basic * 0.1)
+      const deduction = Math.round(basic * 0.01)
+      return {
+        payslipId: `PS-${String(m).padStart(2, '0')}-${String(++n).padStart(3, '0')}`,
+        runId, month, empId: e.empId, name: e.name,
+        basic, allowance, deduction, net: basic + allowance - deduction,
+        createdAt: new Date().toISOString(),
+      }
+    })
+    db.payroll.push(...slips)
+    saveDb()
+    return [200, { runId, count: slips.length }]
+  }
+
+  if (name === 'invoice-from-visit') {
+    const v = db.visits.find((x) => x.visitId === body.visitId)
+    if (!v) return [404, { error: 'الزيارة غير موجودة' }]
+    if (db.invoices.some((i) => i.visitId === v.visitId)) return [400, { error: 'لهذه الزيارة فاتورة بالفعل' }]
+    const lines = [{ label: `كشف ${v.specialty} - ${v.doctor}`, qty: 1, price: v.amount }]
+    for (const no of v.orders || []) {
+      const o = db.orders.find((x) => x.orderNo === no)
+      if (o) lines.push({ label: `${o.test} (${o.type === 'معمل' ? 'تحليل' : 'أشعة'})`, qty: 1, price: o.price })
+    }
+    for (const l of body.extraLines || []) {
+      if (l && l.label && Number(l.price) > 0) lines.push({ label: String(l.label), qty: Math.max(1, parseInt(l.qty, 10) || 1), price: Number(l.price) })
+    }
+    const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0)
+    const vat = Math.round(subtotal * 0.14)
+    const inv = {
+      id: nextId(db.invoices, 'id', 'INV-', 4), visitId: v.visitId, mrn: v.mrn,
+      patientName: v.patientName, date: new Date().toISOString().slice(0, 10),
+      lines, subtotal, vat, total: subtotal + vat,
+      kind: v.payment, insurer: v.insurer || null, status: 'غير مدفوعة',
+      createdAt: new Date().toISOString(),
+    }
+    db.invoices.push(inv)
+    saveDb()
+    return [200, inv]
+  }
+
+  return [400, { error: 'إجراء غير معروف' }]
+}
+
+// ------------------------------------------------------------------ router
+async function handleApi(req, res, url) {
+  const parts = url.pathname.split('/').filter(Boolean) // ['api', ...]
+  const user = getSessionUser(req)
+
+  // auth
+  if (url.pathname === '/api/login' && req.method === 'POST') {
+    const body = await readBody(req)
+    const u = db.users.find((x) => x.username === String(body.username || '').trim().toLowerCase())
+    if (!u || !verify(u, body.password)) return send(res, 401, { error: 'بيانات الدخول غير صحيحة' })
+    const token = newToken()
+    db.sessions[token] = { username: u.username, expires: Date.now() + 7 * 864e5 }
+    saveDb()
+    return send(res, 200, { user: publicUser(u) }, {
+      'Set-Cookie': `nc_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 86400}`,
+    })
+  }
+  if (url.pathname === '/api/logout' && req.method === 'POST') {
+    const cookie = req.headers.cookie || ''
+    const m = cookie.match(/(?:^|;\s*)nc_session=([a-f0-9]+)/)
+    if (m) { delete db.sessions[m[1]]; saveDb() }
+    return send(res, 200, { ok: true }, { 'Set-Cookie': 'nc_session=; Path=/; HttpOnly; Max-Age=0' })
+  }
+  if (url.pathname === '/api/me' && req.method === 'GET') {
+    return send(res, user ? 200 : 401, user ? { user: publicUser(user) } : { error: 'غير مسجل' })
+  }
+
+  // public writes (booking + contact forms)
+  if (req.method === 'POST' && (url.pathname === '/api/c/bookings' || url.pathname === '/api/c/messages')) {
+    const body = await readBody(req)
+    const collection = parts[2]
+    const row = { ...body, createdAt: new Date().toISOString() }
+    if (collection === 'bookings' && !row.status) row.status = 'مؤكد'
+    if (collection === 'messages') row.read = false
+    assignId(collection, row)
+    db[collection].push(row)
+    saveDb()
+    return send(res, 200, row)
+  }
+
+  // actions
+  if (parts[1] === 'a' && req.method === 'POST') {
+    const name = parts[2]
+    if (!user) return send(res, 401, { error: 'سجل الدخول أولاً' })
+    if (!(ACTION_ROLES[name] || []).includes(user.role)) return send(res, 403, { error: 'غير مصرح' })
+    const [status, out] = runAction(name, await readBody(req), user)
+    return send(res, status, out)
+  }
+
+  // reports
+  if (url.pathname === '/api/reports' && req.method === 'GET') {
+    if (!user) return send(res, 401, { error: 'سجل الدخول أولاً' })
+    const sum = (rows, f) => rows.reduce((s, r) => s + (Number(r[f]) || 0), 0)
+    const by = (rows, f) => rows.reduce((m, r) => { const k = r[f] || '—'; m[k] = (m[k] || 0) + 1; return m }, {})
+    const sumBy = (rows, f, val) => rows.reduce((m, r) => { const k = r[f] || '—'; m[k] = (m[k] || 0) + (Number(r[val]) || 0); return m }, {})
+    return send(res, 200, {
+      revenue: {
+        total: sum(db.invoices.filter((i) => i.status === 'مدفوعة'), 'total'),
+        outstanding: sum(db.invoices.filter((i) => i.status !== 'مدفوعة'), 'total'),
+        byKind: sumBy(db.invoices, 'kind', 'total'),
+        byMonth: sumBy(db.invoices, 'date', 'total'),
+      },
+      visits: { count: db.visits.length, byDoctor: by(db.visits, 'doctor'), bySpecialty: by(db.visits, 'specialty'), byStage: by(db.visits, 'stage') },
+      orders: { count: db.orders.length, byStatus: by(db.orders, 'status'), byType: by(db.orders, 'type') },
+      pharmacy: { items: db.pharmacy.length, lowStock: db.pharmacy.filter((p) => p.qty <= 10).map((p) => ({ sku: p.sku, name: p.name, qty: p.qty })) },
+      payroll: { byMonth: sumBy(db.payroll, 'month', 'net'), slips: db.payroll.length },
+      patients: db.patients.length,
+      bookings: { count: db.bookings.length, byStatus: by(db.bookings, 'status') },
+    })
+  }
+
+  // generic collections
+  if (parts[1] === 'c' && parts[2]) {
+    const collection = parts[2]
+    const id = parts[3] ? decodeURIComponent(parts[3]) : null
+    if (!COLLECTIONS.includes(collection)) return send(res, 404, { error: 'غير موجود' })
+    if (!user) return send(res, 401, { error: 'سجل الدخول أولاً' })
+
+    if (req.method === 'GET') {
+      if (!can(user, collection, false)) return send(res, 403, { error: 'غير مصرح' })
+      const rows = db[collection]
+      if (id) {
+        const row = rows.find((r) => String(rowId(collection, r)) === id)
+        return row ? send(res, 200, row) : send(res, 404, { error: 'غير موجود' })
+      }
+      const filters = Object.fromEntries(url.searchParams.entries())
+      return send(res, 200, rows.filter((r) => matches(r, filters)))
+    }
+    if (req.method === 'POST') {
+      if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
+      const row = { ...(await readBody(req)), createdAt: new Date().toISOString() }
+      assignId(collection, row)
+      db[collection].push(row)
+      saveDb()
+      return send(res, 200, row)
+    }
+    if ((req.method === 'PATCH' || req.method === 'PUT') && id) {
+      if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
+      const row = db[collection].find((r) => String(rowId(collection, r)) === id)
+      if (!row) return send(res, 404, { error: 'غير موجود' })
+      Object.assign(row, await readBody(req), { updatedAt: new Date().toISOString() })
+      saveDb()
+      return send(res, 200, row)
+    }
+    if (req.method === 'DELETE' && id) {
+      if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
+      const i = db[collection].findIndex((r) => String(rowId(collection, r)) === id)
+      if (i < 0) return send(res, 404, { error: 'غير موجود' })
+      db[collection].splice(i, 1)
+      saveDb()
+      return send(res, 200, { ok: true })
+    }
+    return send(res, 405, { error: 'method' })
+  }
+
+  return send(res, 404, { error: 'غير موجود' })
+}
+
+// ------------------------------------------------------------- static files
+function serveStatic(req, res, url) {
+  let p = decodeURIComponent(url.pathname)
+  if (p === '/') p = '/index.html'
+  const file = path.normalize(path.join(DIST_DIR, p))
+  if (!file.startsWith(DIST_DIR)) return send(res, 403, 'forbidden')
+  fs.readFile(file, (err, data) => {
+    if (err) {
+      // SPA fallback
+      fs.readFile(path.join(DIST_DIR, 'index.html'), (e2, html) => {
+        if (e2) return send(res, 503, 'الواجهة غير مبنية بعد — نفّذ: cd app && npm install && npm run build')
+        send(res, 200, html, { 'Content-Type': 'text/html; charset=utf-8' })
+      })
+      return
+    }
+    send(res, 200, data, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' })
+  })
+}
+
+// ------------------------------------------------------------------- boot
+loadDb()
+http.createServer((req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
+  if (url.pathname.startsWith('/api/')) {
+    handleApi(req, res, url).catch((e) => {
+      console.error(e)
+      if (!res.headersSent) send(res, 500, { error: 'خطأ في الخادم' })
+    })
+  } else {
+    serveStatic(req, res, url)
+  }
+}).listen(PORT, HOST, () => {
+  console.log(`مجمع النور الطبي — يعمل الآن على http://localhost:${PORT}`)
+})

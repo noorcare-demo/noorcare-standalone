@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react'
+import { FlaskConical, ScanLine } from 'lucide-react'
+import { db } from '../../lib/api'
+import { Card, Btn, Badge, Empty, Spinner, Field, Textarea, money } from '../ui'
+
+const FLOW = ['تم الطلب', 'مع الفني', 'جاري التنفيذ', 'النتيجة جاهزة', 'تمت الطباعة', 'تم التسليم للمريض']
+const NEXT = { 'تم الطلب': 'استلام الفني', 'مع الفني': 'بدء التنفيذ', 'جاري التنفيذ': 'النتيجة جاهزة', 'النتيجة جاهزة': 'طباعة', 'تمت الطباعة': 'تسليم للمريض' }
+
+export default function OrdersTab() {
+  const [rows, setRows] = useState(null)
+  const [filter, setFilter] = useState('الكل')
+  const [editResult, setEditResult] = useState(null)
+  const [resultText, setResultText] = useState('')
+
+  const load = () => db.list('orders').then((r) => setRows(r.sort((a, b) => b.orderNo.localeCompare(a.orderNo)))).catch(() => setRows([]))
+  useEffect(() => { load() }, [])
+
+  if (!rows) return <Spinner />
+  const filtered = filter === 'الكل' ? rows : rows.filter((o) => o.status === filter)
+
+  async function advance(o) {
+    await db.action('order-advance', { orderNo: o.orderNo })
+    load()
+  }
+
+  async function saveResult() {
+    await db.action('order-advance', { orderNo: editResult.orderNo, status: editResult.status, result: resultText })
+    setEditResult(null)
+    load()
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h2 className="font-display font-bold text-xl text-primary">طلبات التحاليل والأشعة <span className="text-sm text-primary/50">({rows.length})</span></h2>
+        <div className="flex gap-1 flex-wrap">
+          {['الكل', ...FLOW].map((s) => (
+            <button key={s} onClick={() => setFilter(s)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${filter === s ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}>
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? <Card><Empty /></Card> : (
+        <div className="space-y-2">
+          {filtered.map((o) => (
+            <Card key={o.orderNo} className="p-3.5">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${o.type === 'معمل' ? 'bg-sky-50 text-sky-600' : 'bg-violet-50 text-violet-600'}`}>
+                  {o.type === 'معمل' ? <FlaskConical size={18} /> : <ScanLine size={18} />}
+                </div>
+                <div className="flex-1 min-w-[180px]">
+                  <div className="font-bold text-sm">{o.test} {o.bodyPart && <span className="text-primary/50 font-normal">— {o.bodyPart}</span>}</div>
+                  <div className="text-xs text-primary/55 mt-0.5">
+                    <span className="font-mono">{o.orderNo}</span> · {o.patientName} ({o.mrn}) · {o.date} · {money(o.price)}
+                    {o.visitId && <span> · زيارة {o.visitId}</span>}
+                  </div>
+                </div>
+                <Badge>{o.status}</Badge>
+                <div className="flex gap-1.5">
+                  <Btn size="sm" variant="ghost" onClick={() => { setEditResult(o); setResultText(o.result || '') }}>النتيجة</Btn>
+                  {o.status !== 'تم التسليم للمريض' && <Btn size="sm" onClick={() => advance(o)}>{NEXT[o.status] || 'التالي'}</Btn>}
+                </div>
+              </div>
+              {o.result && <div className="mt-2 text-xs bg-emerald-50/60 text-emerald-900 rounded-lg px-3 py-2">النتيجة: {o.result}</div>}
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {editResult && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-primary/30 backdrop-blur-sm p-4" onClick={() => setEditResult(null)}>
+          <div className="bg-[rgb(var(--color-bg))] rounded-2xl shadow-2xl w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-display font-bold text-primary mb-3">نتيجة {editResult.orderNo} — {editResult.test}</h3>
+            <Field label="النتيجة"><Textarea rows={4} value={resultText} onChange={(e) => setResultText(e.target.value)} placeholder="مثال: النتيجة في المعدل الطبيعي" /></Field>
+            <div className="flex gap-2 mt-3">
+              <Btn onClick={saveResult} className="flex-1">حفظ النتيجة</Btn>
+              <Btn variant="ghost" onClick={() => setEditResult(null)}>إلغاء</Btn>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
