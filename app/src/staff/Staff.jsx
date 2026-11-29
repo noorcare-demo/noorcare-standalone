@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CalendarDays, Stethoscope, FlaskConical, Receipt, Pill, Users, Wallet,
-  CalendarOff, UserRound, Inbox, BarChart3, LogOut, Home, Loader2, Lock,
+  CalendarOff, UserRound, Inbox, BarChart3, LogOut, Home, Loader2, Lock, Calculator,
 } from 'lucide-react'
 import { auth } from '../lib/api'
 import { CLINIC } from '../data/clinic'
@@ -17,12 +17,14 @@ import LeavesTab from './tabs/Leaves'
 import PatientsTab from './tabs/Patients'
 import MessagesTab from './tabs/Messages'
 import ReportsTab from './tabs/Reports'
+import AccountingTab from './tabs/Accounting'
 
 const TABS = [
   { id: 'appointments', label: 'المواعيد', icon: CalendarDays, roles: ['admin', 'reception', 'doctor'], C: AppointmentsTab },
   { id: 'visits', label: 'الزيارات', icon: Stethoscope, roles: ['admin', 'reception', 'doctor'], C: VisitsTab },
   { id: 'orders', label: 'التحاليل والأشعة', icon: FlaskConical, roles: ['admin', 'doctor'], C: OrdersTab },
   { id: 'invoices', label: 'الفواتير', icon: Receipt, roles: ['admin', 'reception'], C: InvoicesTab },
+  { id: 'accounting', label: 'المحاسبة', icon: Calculator, roles: ['admin', 'accountant'], C: AccountingTab },
   { id: 'pharmacy', label: 'الصيدلية', icon: Pill, roles: ['admin'], C: PharmacyTab },
   { id: 'patients', label: 'المرضى', icon: UserRound, roles: ['admin', 'reception', 'doctor'], C: PatientsTab },
   { id: 'employees', label: 'الموظفون', icon: Users, roles: ['admin'], C: EmployeesTab },
@@ -32,7 +34,7 @@ const TABS = [
   { id: 'reports', label: 'التقارير', icon: BarChart3, roles: ['admin'], C: ReportsTab },
 ]
 
-const ROLE_LABEL = { admin: 'مدير النظام', doctor: 'طبيب', reception: 'استقبال' }
+const ROLE_LABEL = { admin: 'مدير النظام', doctor: 'طبيب', reception: 'استقبال', accountant: 'محاسب' }
 
 export default function Staff() {
   const [user, setUser] = useState(null)
@@ -137,7 +139,7 @@ function Login({ onLogin }) {
             {busy && <Loader2 size={15} className="animate-spin" />} دخول
           </button>
           <p className="text-[11px] text-primary/40 text-center leading-relaxed">
-            حسابات تجريبية: admin / doctor / reception
+            حسابات تجريبية: admin / doctor / reception / accountant
           </p>
         </form>
         <div className="text-center mt-4">

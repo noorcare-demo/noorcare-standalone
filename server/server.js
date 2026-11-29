@@ -21,7 +21,7 @@ const HOST = process.env.HOST || '0.0.0.0'
 
 // ---------------------------------------------------------------- data store
 const COLLECTIONS = ['patients', 'visits', 'orders', 'pharmacy', 'payroll', 'leaves',
-  'employees', 'insurers', 'messages', 'bookings', 'invoices']
+  'employees', 'insurers', 'messages', 'bookings', 'invoices', 'accounts', 'journal', 'expenses']
 
 let db = null
 
@@ -41,6 +41,10 @@ function loadDb() {
   }
   if (!db.users) db.users = seedUsers()
   if (!db.sessions) db.sessions = {}
+  if (!db.users.some((u) => u.username === 'accountant')) {
+    db.users.push(seedUsers().find((u) => u.username === 'accountant'))
+  }
+  ensureAccounting()
 }
 
 let saveTimer = null
@@ -69,6 +73,7 @@ function seedUsers() {
     mk('admin', process.env.ADMIN_PASSWORD || 'admin123', 'admin', 'مدير النظام'),
     mk('doctor', process.env.DOCTOR_PASSWORD || 'doctor123', 'doctor', 'د. محمد رأفت'),
     mk('reception', process.env.RECEPTION_PASSWORD || 'reception123', 'reception', 'موظف الاستقبال'),
+    mk('accountant', process.env.ACCOUNTANT_PASSWORD || 'accountant123', 'accountant', 'محاسب المجمع'),
   ]
 }
 
@@ -96,7 +101,8 @@ const ID_RULES = {
   patients: ['mrn', 'MRN-', 4], visits: ['visitId', 'VS-', 4], orders: ['orderNo', null, 4],
   bookings: ['ref', 'BK-', 4], invoices: ['id', 'INV-', 4], leaves: ['leaveId', 'LV-', 3],
   payroll: ['payslipId', 'PS-', 3], employees: ['empId', 'EMP-', 3], pharmacy: ['sku', 'PH-', 3],
-  messages: ['id', 'MSG-', 4],
+  messages: ['id', 'MSG-', 4], journal: ['id', 'JE-', 4], expenses: ['id', 'EXP-', 4],
+  accounts: ['code', 'A', 4],
 }
 
 function assignId(collection, row) {
@@ -128,6 +134,10 @@ const ACL = {
   doctor: {
     visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r',
     insurers: 'r', pharmacy: 'r',
+  },
+  accountant: {
+    accounts: 'r', journal: 'r', expenses: 'rw', invoices: 'r', payroll: 'r',
+    employees: 'r', patients: 'r', visits: 'r', orders: 'r', insurers: 'r',
   },
 }
 
@@ -198,6 +208,107 @@ function matches(row, filters) {
   return true
 }
 
+// --------------------------------------------------------------- accounting
+// شجرة الحسابات — كل حركة مالية في أي قسم تولّد قيد يومية مزدوج هنا.
+const CHART = [
+  { code: '1110', name: 'الصندوق / الخزينة', type: 'أصول' },
+  { code: '1130', name: 'ذمم مدينة — المرضى وشركات التأمين', type: 'أصول' },
+  { code: '2110', name: 'ضريبة القيمة المضافة مستحقة', type: 'التزامات' },
+  { code: '2120', name: 'مرتبات مستحقة', type: 'التزامات' },
+  { code: '3010', name: 'رأس المال', type: 'حقوق ملكية' },
+  { code: '4010', name: 'إيرادات العيادات', type: 'إيرادات' },
+  { code: '4020', name: 'إيرادات المعمل', type: 'إيرادات' },
+  { code: '4030', name: 'إيرادات الأشعة', type: 'إيرادات' },
+  { code: '4040', name: 'إيرادات الصيدلية', type: 'إيرادات' },
+  { code: '5010', name: 'مصروف المرتبات', type: 'مصروفات' },
+  { code: '5020', name: 'مصروفات التشغيل', type: 'مصروفات' },
+  { code: '5030', name: 'مصروفات أخرى', type: 'مصروفات' },
+]
+
+const DEPT_ACCOUNT = { clinics: '4010', lab: '4020', rad: '4030', pharmacy: '4040' }
+const EXPENSE_ACCOUNT = { 'إيجار': '5020', 'مرافق': '5020', 'مستهلكات طبية': '5020', 'صيانة': '5020', 'تسويق': '5020', 'أخرى': '5030' }
+
+function lineDept(label) {
+  const s = String(label || '')
+  if (s.includes('تحليل') || s.includes('معمل')) return 'lab'
+  if (s.includes('أشعة')) return 'rad'
+  if (s.includes('صيدلية') || s.includes('دواء')) return 'pharmacy'
+  return 'clinics'
+}
+
+// قيد مزدوج متوازن، مع منع التكرار لنفس المستند (refType+refId)
+function postJournal(refType, refId, memo, date, lines) {
+  if (!Array.isArray(db.journal)) db.journal = []
+  if (refType && refId && db.journal.some((j) => j.refType === refType && j.refId === refId)) return null
+  const d = lines.reduce((s, l) => s + (Number(l.debit) || 0), 0)
+  const c = lines.reduce((s, l) => s + (Number(l.credit) || 0), 0)
+  if (!d || Math.abs(d - c) > 0.001) return null
+  const je = {
+    id: nextId(db.journal, 'id', 'JE-', 4),
+    date: date || new Date().toISOString().slice(0, 10),
+    memo, refType, refId, lines, createdAt: new Date().toISOString(),
+  }
+  db.journal.push(je)
+  return je
+}
+
+function journalInvoice(inv) {
+  const byDept = {}
+  for (const l of inv.lines || []) {
+    const d = lineDept(l.label)
+    byDept[d] = (byDept[d] || 0) + (Number(l.qty) || 1) * (Number(l.price) || 0)
+  }
+  const lines = [{ account: '1130', debit: inv.total, credit: 0, label: `فاتورة ${inv.id}` }]
+  for (const [d, amt] of Object.entries(byDept)) lines.push({ account: DEPT_ACCOUNT[d], debit: 0, credit: amt, label: 'إيراد' })
+  if (Number(inv.vat)) lines.push({ account: '2110', debit: 0, credit: inv.vat, label: 'ضريبة ق.م 14%' })
+  return postJournal('invoice', inv.id, `فاتورة ${inv.id} — ${inv.patientName} (${inv.kind}${inv.insurer ? ` ${inv.insurer}` : ''})`, inv.date, lines)
+}
+
+function journalPayment(inv, date) {
+  return postJournal('payment', inv.id, `تحصيل فاتورة ${inv.id} — ${inv.patientName}`, date || new Date().toISOString().slice(0, 10), [
+    { account: '1110', debit: inv.total, credit: 0, label: 'تحصيل نقدي' },
+    { account: '1130', debit: 0, credit: inv.total, label: 'سداد ذمم' },
+  ])
+}
+
+function journalPayroll(runId, month, totalNet) {
+  return postJournal('payroll', runId, `مرتبات شهر ${month}`, `${month}-28`, [
+    { account: '5010', debit: totalNet, credit: 0, label: 'مرتبات' },
+    { account: '1110', debit: 0, credit: totalNet, label: 'صرف من الخزينة' },
+  ])
+}
+
+function journalExpense(e) {
+  const acc = e.account || EXPENSE_ACCOUNT[e.category] || '5030'
+  return postJournal('expense', e.id, `مصروف: ${e.title}`, e.date, [
+    { account: acc, debit: e.amount, credit: 0, label: e.category || 'مصروف' },
+    { account: '1110', debit: 0, credit: e.amount, label: 'صرف من الخزينة' },
+  ])
+}
+
+// ترحيل البيانات الموجودة (ترقية من نسخة قديمة أو بذرة جديدة): بناء القيود من المستندات
+function ensureAccounting() {
+  if (!Array.isArray(db.accounts) || !db.accounts.length) db.accounts = CHART.map((a) => ({ ...a }))
+  if (!Array.isArray(db.journal)) db.journal = []
+  if (!Array.isArray(db.expenses)) db.expenses = []
+  if (db.journal.length) return
+  // رصيد افتتاحي: رأس المال في الخزينة
+  postJournal('opening', 'OPEN-0001', 'قيد افتتاحي — رأس المال المدفوع', '2026-11-01', [
+    { account: '1110', debit: 600000, credit: 0, label: 'إيداع افتتاحي' },
+    { account: '3010', debit: 0, credit: 600000, label: 'رأس المال' },
+  ])
+  const invoices = [...(db.invoices || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  for (const inv of invoices) {
+    journalInvoice(inv)
+    if (inv.status === 'مدفوعة') journalPayment(inv, inv.date)
+  }
+  const months = {}
+  for (const p of db.payroll || []) months[p.month] = (months[p.month] || 0) + (Number(p.net) || 0)
+  for (const [m, total] of Object.entries(months).sort()) journalPayroll(`PR-${m}`, m, total)
+  for (const e of [...db.expenses].sort((a, b) => String(a.date).localeCompare(String(b.date)))) journalExpense(e)
+  if (db.journal.length) saveDb()
+}
+
 // --------------------------------------------------------------- actions
 const ORDER_FLOW = ['تم الطلب', 'مع الفني', 'جاري التنفيذ', 'النتيجة جاهزة', 'تمت الطباعة', 'تم التسليم للمريض']
 
@@ -222,6 +333,13 @@ function runAction(name, body, user) {
     if (item.qty < qty) return [400, { error: `الرصيد غير كافٍ (المتاح ${item.qty})` }]
     item.qty -= qty
     item.updatedAt = new Date().toISOString()
+    const saleAmount = qty * (Number(item.price) || 0)
+    if (saleAmount > 0) {
+      postJournal('dispense', `${item.sku}-${item.updatedAt}`, `بيع صيدلية: ${item.name} ×${qty}`, undefined, [
+        { account: '1110', debit: saleAmount, credit: 0, label: 'بيع نقدي' },
+        { account: '4040', debit: 0, credit: saleAmount, label: 'إيراد صيدلية' },
+      ])
+    }
     saveDb()
     return [200, item]
   }
@@ -245,6 +363,7 @@ function runAction(name, body, user) {
       }
     })
     db.payroll.push(...slips)
+    journalPayroll(runId, month, slips.reduce((s, p) => s + p.net, 0))
     saveDb()
     return [200, { runId, count: slips.length }]
   }
@@ -271,6 +390,7 @@ function runAction(name, body, user) {
       createdAt: new Date().toISOString(),
     }
     db.invoices.push(inv)
+    journalInvoice(inv)
     saveDb()
     return [200, inv]
   }
@@ -371,6 +491,8 @@ async function handleApi(req, res, url) {
       const row = { ...(await readBody(req)), createdAt: new Date().toISOString() }
       assignId(collection, row)
       db[collection].push(row)
+      if (collection === 'invoices') journalInvoice(row)
+      if (collection === 'expenses') journalExpense(row)
       saveDb()
       return send(res, 200, row)
     }
@@ -378,7 +500,9 @@ async function handleApi(req, res, url) {
       if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
       const row = db[collection].find((r) => String(rowId(collection, r)) === id)
       if (!row) return send(res, 404, { error: 'غير موجود' })
+      const wasPaid = collection === 'invoices' && row.status === 'مدفوعة'
       Object.assign(row, await readBody(req), { updatedAt: new Date().toISOString() })
+      if (collection === 'invoices' && !wasPaid && row.status === 'مدفوعة') journalPayment(row)
       saveDb()
       return send(res, 200, row)
     }
