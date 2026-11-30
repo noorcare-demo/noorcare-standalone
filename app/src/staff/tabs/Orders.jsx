@@ -100,7 +100,7 @@ export default function OrdersTab() {
                   )}
                   <Btn size="sm" variant="ghost" onClick={() => { setEditResult(o); setResultText(o.result || ''); setAttach(null) }}>النتيجة</Btn>
                   {o.attachmentData && <a href={o.attachmentData} target="_blank" rel="noreferrer" className="px-2 py-1.5 rounded-lg bg-secondary/15 text-secondary text-[11px] font-bold hover:bg-secondary/25">المرفق</a>}
-                  {o.status !== 'تم التسليم للمريض' && <Btn size="sm" onClick={() => advance(o)}>{NEXT[o.status] || 'التالي'}</Btn>}
+                  {o.status !== 'تم التسليم للمريض' && can('edit','orders') && <Btn size="sm" onClick={() => advance(o)}>{NEXT[o.status] || 'التالي'}</Btn>}
                 </div>
               </div>
               {o.result && <div className="mt-2 text-xs bg-emerald-50/60 text-emerald-900 rounded-lg px-3 py-2">النتيجة: {o.result}</div>}
