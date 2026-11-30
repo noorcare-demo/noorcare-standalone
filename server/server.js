@@ -183,6 +183,7 @@ const ACTION_ROLES = {
   'order-advance': ['admin', 'doctor'],
   'invoice-from-visit': ['admin', 'reception'],
   'invoice-direct': ['admin', 'reception'],
+  'pay-invoice': ['admin', 'reception', 'accountant'],
   'po-send': ['admin', 'accountant'],
   'po-receive': ['admin', 'accountant'],
   'po-bill': ['admin', 'accountant'],
@@ -255,6 +256,7 @@ function audit(user, action, collection, id, detail) {
 // شجرة الحسابات — كل حركة مالية في أي قسم تولّد قيد يومية مزدوج هنا.
 const CHART = [
   { code: '1110', name: 'الصندوق / الخزينة', type: 'أصول' },
+  { code: '1120', name: 'البنك — الحساب الجاري', type: 'أصول' },
   { code: '1130', name: 'ذمم مدينة — المرضى وشركات التأمين', type: 'أصول' },
   { code: '1140', name: 'المخزون بالصيدلية والمخازن', type: 'أصول' },
   { code: '2110', name: 'ضريبة القيمة المضافة مستحقة', type: 'التزامات' },
@@ -365,8 +367,9 @@ function journalInvoice(inv) {
 }
 
 function journalPayment(inv, date) {
-  return postJournal('payment', inv.id, `تحصيل فاتورة ${inv.id} — ${inv.patientName}`, date || new Date().toISOString().slice(0, 10), [
-    { account: '1110', debit: inv.total, credit: 0, label: 'تحصيل نقدي' },
+  const bank = inv.payMethod === 'بنكي'
+  return postJournal('payment', inv.id, `تحصيل فاتورة ${inv.id} — ${inv.patientName} (${bank ? 'بنكي' : 'نقدي'})`, date || new Date().toISOString().slice(0, 10), [
+    { account: bank ? '1120' : '1110', debit: inv.total, credit: 0, label: bank ? 'تحصيل بنكي — بطاقة' : 'تحصيل نقدي' },
     { account: '1130', debit: 0, credit: inv.total, label: 'سداد ذمم' },
   ])
 }
@@ -600,6 +603,25 @@ function runAction(name, body, user) {
     }
     db.invoices.push(inv)
     journalInvoice(inv)
+    saveDb()
+    return [200, inv]
+  }
+
+  if (name === 'pay-invoice') {
+    const inv = db.invoices.find((x) => x.id === String(body.id || ''))
+    if (!inv) return [404, { error: 'الفاتورة غير موجودة' }]
+    if (inv.status === 'مدفوعة') return [400, { error: 'الفاتورة مدفوعة بالفعل' }]
+    const method = body.method === 'بنكي' ? 'بنكي' : 'نقدي'
+    inv.status = 'مدفوعة'
+    inv.payMethod = method
+    inv.paidAt = new Date().toISOString()
+    if (method === 'بنكي') {
+      // محاكاة فقط للعرض التجريبي: لا يُستقبل أو يُخزن رقم بطاقة كامل إطلاقاً — آخر 4 أرقام والنوع فقط
+      inv.cardBrand = String(body.cardBrand || 'بطاقة').slice(0, 30)
+      inv.cardLast4 = String(body.cardLast4 || '').replace(/\D/g, '').slice(-4) || '0000'
+      inv.simulated = true
+    }
+    journalPayment(inv)
     saveDb()
     return [200, inv]
   }
