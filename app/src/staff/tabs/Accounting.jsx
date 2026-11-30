@@ -3,7 +3,7 @@ import { Plus, BookOpen, Landmark, Wallet2, Scale, FileText, Loader2 } from 'luc
 import { db } from '../../lib/api'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
-const REF_LABEL = { invoice: 'فاتورة', payment: 'تحصيل', payroll: 'مرتبات', expense: 'مصروف', dispense: 'صيدلية', opening: 'قيد افتتاحي' }
+const REF_LABEL = { invoice: 'فاتورة', payment: 'تحصيل', payroll: 'مرتبات', expense: 'مصروف', dispense: 'صيدلية', opening: 'قيد افتتاحي', 'po-bill': 'فاتورة مورد', 'bill-pay': 'سداد مورد' }
 const SUBTABS = [
   { id: 'journal', label: 'قيود اليومية', icon: BookOpen },
   { id: 'accounts', label: 'شجرة الحسابات', icon: Landmark },

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "main",
+  "clinicName": "مجمع النور الطبي",
+  "tagline": "رعاية متكاملة تحت سقف واحد",
+  "phone": "+20 3 555 0100",
+  "email": "info@clinic-demo.example",
+  "address": "الإسكندرية، مصر (بيانات تجريبية)",
+  "currency": "ر.س",
+  "vatRate": 15,
+  "country": "SA",
+  "modules": {
+   "orders": true,
+   "invoices": true,
+   "pharmacy": true,
+   "purchases": true,
+   "inventory": true,
+   "accounting": true,
+   "payroll": true,
+   "leaves": true,
+   "employees": true,
+   "messages": true,
+   "reports": true,
+   "commissions": true,
+   "users": true,
+   "attendance": true
+  },
+  "attendance": {
+   "latePerMinute": 5,
+   "graceMinutes": 10,
+   "absenceDivisor": 30
+  },
+  "leave": {
+   "annual": 21,
+   "annualSenior": 30,
+   "seniorYears": 5,
+   "sick": 30,
+   "emergency": 7
+  },
+  "createdAt": "2026-11-30T16:00:00.000000+00:00"
+ }
+]

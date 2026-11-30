@@ -1,0 +1,29 @@
+[
+ {
+  "supId": "SUP-001",
+  "name": "شركة المتحدة للأدوية",
+  "phone": "02 2345 7700",
+  "email": "sales@united-pharma.example",
+  "category": "أدوية",
+  "notes": "توريد أسبوعي — سداد 30 يوم",
+  "createdAt": "2026-11-30T15:00:00.000000+00:00"
+ },
+ {
+  "supId": "SUP-002",
+  "name": "المصرية للمستلزمات الطبية",
+  "phone": "02 2345 8800",
+  "email": "orders@egy-medical.example",
+  "category": "مستلزمات طبية",
+  "notes": "",
+  "createdAt": "2026-11-30T15:00:00.000000+00:00"
+ },
+ {
+  "supId": "SUP-003",
+  "name": "النيل للكيماويات والمعامل",
+  "phone": "02 2345 9900",
+  "email": "sales@nile-lab.example",
+  "category": "كيماويات معامل",
+  "notes": "كواشف المعمل والأشعة",
+  "createdAt": "2026-11-30T15:00:00.000000+00:00"
+ }
+]

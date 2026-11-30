@@ -1,0 +1,56 @@
+[
+ {
+  "doctor": "د. محمد رأفت",
+  "cashPct": 35,
+  "insPct": 25,
+  "procPct": 40
+ },
+ {
+  "doctor": "د. هالة عبد الحميد",
+  "cashPct": 35,
+  "insPct": 25,
+  "procPct": 40
+ },
+ {
+  "doctor": "د. سامح فؤاد",
+  "cashPct": 30,
+  "insPct": 22,
+  "procPct": 35
+ },
+ {
+  "doctor": "د. نيرمين صلاح",
+  "cashPct": 35,
+  "insPct": 25,
+  "procPct": 40
+ },
+ {
+  "doctor": "د. طارق منصور",
+  "cashPct": 35,
+  "insPct": 25,
+  "procPct": 40
+ },
+ {
+  "doctor": "د. ياسمين كمال",
+  "cashPct": 30,
+  "insPct": 22,
+  "procPct": 35
+ },
+ {
+  "doctor": "د. أحمد عادل",
+  "cashPct": 30,
+  "insPct": 20,
+  "procPct": 35
+ },
+ {
+  "doctor": "د. مروة إبراهيم",
+  "cashPct": 30,
+  "insPct": 22,
+  "procPct": 35
+ },
+ {
+  "doctor": "د. خالد سعيد",
+  "cashPct": 35,
+  "insPct": 25,
+  "procPct": 40
+ }
+]

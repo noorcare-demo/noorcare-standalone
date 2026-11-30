@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { X, Loader2 } from 'lucide-react'
+import { fmtMoney } from '../lib/settings'
 
 export function Card({ children, className = '' }) {
   return <div className={`bg-white rounded-2xl shadow-[0_6px_24px_-12px_rgba(14,92,79,0.25)] border border-primary/8 ${className}`}>{children}</div>
@@ -82,7 +83,7 @@ export function TableWrap({ children }) {
   return <div className="overflow-x-auto"><table className="w-full border-collapse">{children}</table></div>
 }
 
-export function money(n) { return `${Number(n || 0).toLocaleString('en-US')} ج.م` }
+export function money(n) { return fmtMoney(n) }
 
 export function useAsync(fn, deps) {
   const [state, setState] = useState({ loading: true, data: null, error: null })

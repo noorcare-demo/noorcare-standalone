@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 import {
   CalendarDays, Stethoscope, FlaskConical, Receipt, Pill, Users, Wallet,
   CalendarOff, UserRound, Inbox, BarChart3, LogOut, Home, Loader2, Lock, Calculator,
+  ShoppingCart, Boxes, Percent, UserCog, Settings as SettingsIcon, Clock3, IdCard,
 } from 'lucide-react'
-import { auth } from '../lib/api'
+import { auth, db } from '../lib/api'
+import { applySettings, moduleOn } from '../lib/settings'
 import { CLINIC } from '../data/clinic'
 import AppointmentsTab from './tabs/Appointments'
 import VisitsTab from './tabs/Visits'
@@ -18,6 +20,13 @@ import PatientsTab from './tabs/Patients'
 import MessagesTab from './tabs/Messages'
 import ReportsTab from './tabs/Reports'
 import AccountingTab from './tabs/Accounting'
+import PurchasesTab from './tabs/Purchases'
+import InventoryTab from './tabs/Inventory'
+import CommissionsTab from './tabs/Commissions'
+import UsersTab from './tabs/Users'
+import SettingsTab from './tabs/Settings'
+import AttendanceTab from './tabs/Attendance'
+import MyHRTab from './tabs/MyHR'
 
 const TABS = [
   { id: 'appointments', label: 'المواعيد', icon: CalendarDays, roles: ['admin', 'reception', 'doctor'], C: AppointmentsTab },
@@ -25,16 +34,23 @@ const TABS = [
   { id: 'orders', label: 'التحاليل والأشعة', icon: FlaskConical, roles: ['admin', 'doctor'], C: OrdersTab },
   { id: 'invoices', label: 'الفواتير', icon: Receipt, roles: ['admin', 'reception'], C: InvoicesTab },
   { id: 'accounting', label: 'المحاسبة', icon: Calculator, roles: ['admin', 'accountant'], C: AccountingTab },
+  { id: 'commissions', label: 'عمولات الأطباء', icon: Percent, roles: ['admin'], C: CommissionsTab },
   { id: 'pharmacy', label: 'الصيدلية', icon: Pill, roles: ['admin'], C: PharmacyTab },
+  { id: 'purchases', label: 'المشتريات', icon: ShoppingCart, roles: ['admin', 'accountant'], C: PurchasesTab },
+  { id: 'inventory', label: 'المخزون', icon: Boxes, roles: ['admin', 'accountant', 'reception'], C: InventoryTab },
   { id: 'patients', label: 'المرضى', icon: UserRound, roles: ['admin', 'reception', 'doctor'], C: PatientsTab },
   { id: 'employees', label: 'الموظفون', icon: Users, roles: ['admin'], C: EmployeesTab },
+  { id: 'attendance', label: 'المناوبات والحضور', icon: Clock3, roles: ['admin'], C: AttendanceTab },
   { id: 'payroll', label: 'المرتبات', icon: Wallet, roles: ['admin'], C: PayrollTab },
-  { id: 'leaves', label: 'الإجازات', icon: CalendarOff, roles: ['admin'], C: LeavesTab },
+  { id: 'leaves', label: 'الإجازات والتذاكر', icon: CalendarOff, roles: ['admin'], C: LeavesTab },
   { id: 'messages', label: 'الرسائل', icon: Inbox, roles: ['admin', 'reception'], C: MessagesTab },
   { id: 'reports', label: 'التقارير', icon: BarChart3, roles: ['admin'], C: ReportsTab },
+  { id: 'myhr', label: 'ملفي الوظيفي', icon: IdCard, roles: ['admin', 'doctor', 'reception', 'accountant', 'employee'], C: MyHRTab },
+  { id: 'users', label: 'المستخدمون', icon: UserCog, roles: ['admin'], C: UsersTab },
+  { id: 'settings', label: 'الإعدادات', icon: SettingsIcon, roles: ['admin'], C: SettingsTab },
 ]
 
-const ROLE_LABEL = { admin: 'مدير النظام', doctor: 'طبيب', reception: 'استقبال', accountant: 'محاسب' }
+const ROLE_LABEL = { admin: 'مدير النظام', doctor: 'طبيب', reception: 'استقبال', accountant: 'محاسب', employee: 'موظف' }
 
 export default function Staff() {
   const [user, setUser] = useState(null)
@@ -43,7 +59,13 @@ export default function Staff() {
 
   useEffect(() => {
     auth.me()
-      .then((r) => setUser(r.user))
+      .then(async (r) => {
+        try {
+          const s = await db.list('settings')
+          if (s[0]) applySettings(s[0])
+        } catch { /* الإعدادات الافتراضية تكفي */ }
+        setUser(r.user)
+      })
       .catch(() => setUser(null))
       .finally(() => setChecking(false))
   }, [])
@@ -53,7 +75,10 @@ export default function Staff() {
   }
   if (!user) return <Login onLogin={setUser} />
 
-  const tabs = TABS.filter((t) => t.roles.includes(user.role))
+  const tabs = TABS.filter((t) => {
+    if (user.role === 'employee') return t.id === 'myhr'
+    return t.roles.includes(user.role) && moduleOn(t.id)
+  })
   const active = tabs.find((t) => t.id === tab) || tabs[0]
   const ActiveC = active.C
 
@@ -139,7 +164,7 @@ function Login({ onLogin }) {
             {busy && <Loader2 size={15} className="animate-spin" />} دخول
           </button>
           <p className="text-[11px] text-primary/40 text-center leading-relaxed">
-            حسابات تجريبية: admin / doctor / reception / accountant
+            حسابات تجريبية: admin / doctor / reception / accountant / employee
           </p>
         </form>
         <div className="text-center mt-4">

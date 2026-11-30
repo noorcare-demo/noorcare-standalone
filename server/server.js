@@ -21,7 +21,9 @@ const HOST = process.env.HOST || '0.0.0.0'
 
 // ---------------------------------------------------------------- data store
 const COLLECTIONS = ['patients', 'visits', 'orders', 'pharmacy', 'payroll', 'leaves',
-  'employees', 'insurers', 'messages', 'bookings', 'invoices', 'accounts', 'journal', 'expenses']
+  'employees', 'insurers', 'messages', 'bookings', 'invoices', 'accounts', 'journal', 'expenses',
+  'suppliers', 'purchases', 'locations', 'moves',
+  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts']
 
 let db = null
 
@@ -65,15 +67,16 @@ function hashPassword(pw, salt) {
 }
 
 function seedUsers() {
-  const mk = (username, password, role, name) => {
+  const mk = (username, password, role, name, empId) => {
     const { salt, hash } = hashPassword(password)
-    return { username, salt, hash, role, name }
+    return { username, salt, hash, role, name, empId: empId || null, active: true }
   }
   return [
-    mk('admin', process.env.ADMIN_PASSWORD || 'admin123', 'admin', 'مدير النظام'),
-    mk('doctor', process.env.DOCTOR_PASSWORD || 'doctor123', 'doctor', 'د. محمد رأفت'),
-    mk('reception', process.env.RECEPTION_PASSWORD || 'reception123', 'reception', 'موظف الاستقبال'),
-    mk('accountant', process.env.ACCOUNTANT_PASSWORD || 'accountant123', 'accountant', 'محاسب المجمع'),
+    mk('admin', process.env.ADMIN_PASSWORD || 'admin123', 'admin', 'محمود عبد الرحمن', 'EMP-012'),
+    mk('doctor', process.env.DOCTOR_PASSWORD || 'doctor123', 'doctor', 'د. محمد رأفت', 'EMP-001'),
+    mk('reception', process.env.RECEPTION_PASSWORD || 'reception123', 'reception', 'رامي جورج', 'EMP-018'),
+    mk('accountant', process.env.ACCOUNTANT_PASSWORD || 'accountant123', 'accountant', 'كوثر علي', 'EMP-019'),
+    mk('employee', process.env.EMPLOYEE_PASSWORD || 'employee123', 'employee', 'مروة إبراهيم', 'EMP-014'),
   ]
 }
 
@@ -85,7 +88,14 @@ function verify(user, password) {
 
 function newToken() { return crypto.randomBytes(24).toString('hex') }
 
-function publicUser(u) { return { username: u.username, role: u.role, name: u.name } }
+function publicUser(u) { return { username: u.username, role: u.role, name: u.name, empId: u.empId || null } }
+function publicUserFull(u) {
+  return {
+    username: u.username, role: u.role, name: u.name, active: u.active !== false,
+    empId: u.empId || null, inviteStatus: u.inviteStatus || null, invitedAt: u.invitedAt || null,
+    createdAt: u.createdAt || null,
+  }
+}
 
 // id generators --------------------------------------------------------
 function nextId(rows, field, prefix, width) {
@@ -103,6 +113,9 @@ const ID_RULES = {
   payroll: ['payslipId', 'PS-', 3], employees: ['empId', 'EMP-', 3], pharmacy: ['sku', 'PH-', 3],
   messages: ['id', 'MSG-', 4], journal: ['id', 'JE-', 4], expenses: ['id', 'EXP-', 4],
   accounts: ['code', 'A', 4],
+  suppliers: ['supId', 'SUP-', 3], purchases: ['poId', 'PO-', 4],
+  locations: ['locId', 'LOC-', 2], moves: ['mvId', 'MV-', 5],
+  tickets: ['ticketId', 'TK-', 3], attendance: ['id', 'AT-', 5], shifts: ['shiftId', 'SH-', 2],
 }
 
 function assignId(collection, row) {
@@ -119,6 +132,8 @@ function assignId(collection, row) {
 }
 
 function rowId(collection, row) {
+  if (collection === 'users') return row.username
+  if (collection === 'commissions') return row.doctor
   const rule = ID_RULES[collection]
   return rule ? row[rule[0]] : row.id
 }
@@ -130,14 +145,21 @@ const ACL = {
   reception: {
     patients: 'rw', bookings: 'rw', visits: 'rw', invoices: 'rw',
     messages: 'r', orders: 'r', insurers: 'r', pharmacy: 'r', employees: 'r',
+    moves: 'r', locations: 'r', settings: 'r',
   },
   doctor: {
     visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r',
-    insurers: 'r', pharmacy: 'r',
+    insurers: 'r', pharmacy: 'r', settings: 'r',
   },
   accountant: {
     accounts: 'r', journal: 'r', expenses: 'rw', invoices: 'r', payroll: 'r',
     employees: 'r', patients: 'r', visits: 'r', orders: 'r', insurers: 'r',
+    purchases: 'rw', suppliers: 'rw', moves: 'r', locations: 'r', pharmacy: 'r',
+    settings: 'r',
+  },
+  employee: {
+    settings: 'r', employees: 'r', leaves: 'rw', tickets: 'rw',
+    payroll: 'r', attendance: 'r', commissions: 'r',
   },
 }
 
@@ -155,6 +177,11 @@ const ACTION_ROLES = {
   'payroll-run': ['admin'],
   'order-advance': ['admin', 'doctor'],
   'invoice-from-visit': ['admin', 'reception'],
+  'invoice-direct': ['admin', 'reception'],
+  'po-send': ['admin', 'accountant'],
+  'po-receive': ['admin', 'accountant'],
+  'po-bill': ['admin', 'accountant'],
+  'bill-pay': ['admin', 'accountant'],
 }
 
 // ------------------------------------------------------------------ http
@@ -197,7 +224,7 @@ function getSessionUser(req) {
   if (!m) return null
   const s = db.sessions[m[1]]
   if (!s || s.expires < Date.now()) return null
-  return db.users.find((u) => u.username === s.username) || null
+  return db.users.find((u) => u.username === s.username && u.active !== false) || null
 }
 
 function matches(row, filters) {
@@ -213,7 +240,9 @@ function matches(row, filters) {
 const CHART = [
   { code: '1110', name: 'الصندوق / الخزينة', type: 'أصول' },
   { code: '1130', name: 'ذمم مدينة — المرضى وشركات التأمين', type: 'أصول' },
+  { code: '1140', name: 'المخزون بالصيدلية والمخازن', type: 'أصول' },
   { code: '2110', name: 'ضريبة القيمة المضافة مستحقة', type: 'التزامات' },
+  { code: '2210', name: 'ذمم دائنة — الموردون', type: 'التزامات' },
   { code: '2120', name: 'مرتبات مستحقة', type: 'التزامات' },
   { code: '3010', name: 'رأس المال', type: 'حقوق ملكية' },
   { code: '4010', name: 'إيرادات العيادات', type: 'إيرادات' },
@@ -221,8 +250,63 @@ const CHART = [
   { code: '4030', name: 'إيرادات الأشعة', type: 'إيرادات' },
   { code: '4040', name: 'إيرادات الصيدلية', type: 'إيرادات' },
   { code: '5010', name: 'مصروف المرتبات', type: 'مصروفات' },
+  { code: '5015', name: 'التأمينات الاجتماعية — حصة المنشأة', type: 'مصروفات' },
   { code: '5020', name: 'مصروفات التشغيل', type: 'مصروفات' },
   { code: '5030', name: 'مصروفات أخرى', type: 'مصروفات' },
+  { code: '2130', name: 'تأمينات اجتماعية مستحقة السداد', type: 'التزامات' },
+]
+
+// قواعد الرواتب حسب الدولة (إعدادات تجريبية قابلة للتعديل من شاشة الإعدادات)
+const PAYROLL_PROFILES = {
+  SA: {
+    name: 'المملكة العربية السعودية', siName: 'GOSI — التأمينات الاجتماعية',
+    empRate: 0.0975, employerRate: 0.1175, cap: 45000,
+    housingRate: 0.25, transportRate: 0.10,
+    eosFirstYears: 5, eosFirstRate: 0.5, eosLaterRate: 1,
+    vatRate: 15, currency: 'ر.س',
+  },
+  EG: {
+    name: 'مصر', siName: 'التأمينات الاجتماعية',
+    empRate: 0.11, employerRate: 0.1875, cap: 12600,
+    housingRate: 0, transportRate: 0,
+    eosFirstYears: 5, eosFirstRate: 0.5, eosLaterRate: 1,
+    vatRate: 14, currency: 'ج.م',
+  },
+}
+
+const DEFAULT_SETTINGS = {
+  id: 'main', clinicName: 'مجمع النور الطبي', tagline: 'رعاية متكاملة تحت سقف واحد',
+  phone: '+20 3 555 0100', email: 'info@clinic-demo.example', address: 'الإسكندرية، مصر (بيانات تجريبية)',
+  currency: 'ر.س', vatRate: 15, country: 'SA',
+  modules: {
+    orders: true, invoices: true, pharmacy: true, purchases: true, inventory: true,
+    accounting: true, payroll: true, leaves: true, employees: true, messages: true,
+    reports: true, commissions: true, users: true, attendance: true,
+  },
+  attendance: { latePerMinute: 5, graceMinutes: 10, absenceDivisor: 30 },
+  leave: { annual: 21, annualSenior: 30, seniorYears: 5, sick: 30, emergency: 7 },
+}
+
+function getSettings() {
+  if (!Array.isArray(db.settings)) db.settings = []
+  let s = db.settings.find((x) => x.id === 'main')
+  if (!s) { s = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); db.settings.push(s) }
+  return s
+}
+function vatPct() { return Number(getSettings().vatRate) || 0 }
+function vatRate() { return vatPct() / 100 }
+function payrollProfile() { return PAYROLL_PROFILES[getSettings().country] || PAYROLL_PROFILES.SA }
+
+const DEFAULT_COMMISSIONS = [
+  { doctor: 'د. محمد رأفت', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. هالة عبد الحميد', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. سامح فؤاد', cashPct: 30, insPct: 22, procPct: 35 },
+  { doctor: 'د. نيرمين صلاح', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. طارق منصور', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. ياسمين كمال', cashPct: 30, insPct: 22, procPct: 35 },
+  { doctor: 'د. أحمد عادل', cashPct: 30, insPct: 20, procPct: 35 },
+  { doctor: 'د. مروة إبراهيم', cashPct: 30, insPct: 22, procPct: 35 },
+  { doctor: 'د. خالد سعيد', cashPct: 35, insPct: 25, procPct: 40 },
 ]
 
 const DEPT_ACCOUNT = { clinics: '4010', lab: '4020', rad: '4030', pharmacy: '4040' }
@@ -260,7 +344,7 @@ function journalInvoice(inv) {
   }
   const lines = [{ account: '1130', debit: inv.total, credit: 0, label: `فاتورة ${inv.id}` }]
   for (const [d, amt] of Object.entries(byDept)) lines.push({ account: DEPT_ACCOUNT[d], debit: 0, credit: amt, label: 'إيراد' })
-  if (Number(inv.vat)) lines.push({ account: '2110', debit: 0, credit: inv.vat, label: 'ضريبة ق.م 14%' })
+  if (Number(inv.vat)) lines.push({ account: '2110', debit: 0, credit: inv.vat, label: `ضريبة ق.م ${vatPct()}%` })
   return postJournal('invoice', inv.id, `فاتورة ${inv.id} — ${inv.patientName} (${inv.kind}${inv.insurer ? ` ${inv.insurer}` : ''})`, inv.date, lines)
 }
 
@@ -271,11 +355,13 @@ function journalPayment(inv, date) {
   ])
 }
 
-function journalPayroll(runId, month, totalNet) {
-  return postJournal('payroll', runId, `مرتبات شهر ${month}`, `${month}-28`, [
-    { account: '5010', debit: totalNet, credit: 0, label: 'مرتبات' },
-    { account: '1110', debit: 0, credit: totalNet, label: 'صرف من الخزينة' },
-  ])
+function journalPayroll(runId, month, t) {
+  const lines = [{ account: '5010', debit: t.gross, credit: 0, label: 'مرتبات وبدلات' }]
+  if (t.siEmployer) lines.push({ account: '5015', debit: t.siEmployer, credit: 0, label: 'حصة المنشأة في التأمينات' })
+  if (t.deductions) lines.push({ account: '5010', debit: 0, credit: t.deductions, label: 'استقطاعات تأخير وغياب' })
+  lines.push({ account: '1110', debit: 0, credit: t.net, label: 'صرف من الخزينة' })
+  if (t.siTotal) lines.push({ account: '2130', debit: 0, credit: t.siTotal, label: 'تأمينات مستحقة السداد' })
+  return postJournal('payroll', runId, `مرتبات شهر ${month}`, `${month}-28`, lines)
 }
 
 function journalExpense(e) {
@@ -286,9 +372,39 @@ function journalExpense(e) {
   ])
 }
 
+function journalPoBill(po) {
+  return postJournal('po-bill', po.poId, `فاتورة مورد ${po.billId} — ${po.supName} (أمر شراء ${po.poId})`, po.billDate, [
+    { account: '1140', debit: po.billTotal, credit: 0, label: 'إضافة للمخزون' },
+    { account: '2210', debit: 0, credit: po.billTotal, label: 'مستحق للمورد' },
+  ])
+}
+
+function journalBillPay(po) {
+  return postJournal('bill-pay', po.poId, `سداد مورد ${po.supName} — ${po.billId}`, po.paidDate || new Date().toISOString().slice(0, 10), [
+    { account: '2210', debit: po.billTotal, credit: 0, label: 'سداد مستحقات مورد' },
+    { account: '1110', debit: 0, credit: po.billTotal, label: 'صرف من الخزينة' },
+  ])
+}
+
+function locationName(locId) {
+  const l = (db.locations || []).find((x) => x.locId === locId)
+  return l ? l.name : 'الصيدلية'
+}
+
+function addMove(sku, name, qty, from, to, refType, refId, note) {
+  if (!Array.isArray(db.moves)) db.moves = []
+  db.moves.push({
+    mvId: nextId(db.moves, 'mvId', 'MV-', 5), date: new Date().toISOString().slice(0, 10),
+    sku, name, qty, from, to, refType, refId, note,
+  })
+}
+
 // ترحيل البيانات الموجودة (ترقية من نسخة قديمة أو بذرة جديدة): بناء القيود من المستندات
 function ensureAccounting() {
   if (!Array.isArray(db.accounts) || !db.accounts.length) db.accounts = CHART.map((a) => ({ ...a }))
+  for (const a of CHART) if (!db.accounts.some((x) => x.code === a.code)) db.accounts.push({ ...a })
+  if (!Array.isArray(db.commissions) || !db.commissions.length) db.commissions = DEFAULT_COMMISSIONS.map((c) => ({ ...c }))
+  getSettings()
   if (!Array.isArray(db.journal)) db.journal = []
   if (!Array.isArray(db.expenses)) db.expenses = []
   if (db.journal.length) return
@@ -303,9 +419,30 @@ function ensureAccounting() {
     if (inv.status === 'مدفوعة') journalPayment(inv, inv.date)
   }
   const months = {}
-  for (const p of db.payroll || []) months[p.month] = (months[p.month] || 0) + (Number(p.net) || 0)
-  for (const [m, total] of Object.entries(months).sort()) journalPayroll(`PR-${m}`, m, total)
+  for (const p of db.payroll || []) {
+    const t = months[p.month] || (months[p.month] = { gross: 0, siEmployer: 0, siTotal: 0, net: 0, deductions: 0 })
+    t.gross += Number(p.gross) || ((Number(p.basic) || 0) + (Number(p.allowance) || 0))
+    t.siEmployer += Number(p.gosiEmployer) || 0
+    t.siTotal += (Number(p.gosiEmp) || 0) + (Number(p.gosiEmployer) || 0)
+    t.net += Number(p.net) || 0
+    t.deductions += Number(p.attDeductions) || (p.gross ? 0 : (Number(p.deduction) || 0))
+  }
+  for (const [m, t] of Object.entries(months).sort()) journalPayroll(`PR-${m}`, m, t)
   for (const e of [...db.expenses].sort((a, b) => String(a.date).localeCompare(String(b.date)))) journalExpense(e)
+  // رصيد افتتاحي للمخزون: قيمة الرصيد الحالي ناقص قيمة فواتير الموردين المبذورة
+  const billedTotal = (db.purchases || []).filter((po) => po.billStatus === 'مفوتر' || po.billStatus === 'مدفوع').reduce((s, po) => s + (Number(po.billTotal) || 0), 0)
+  const stockValue = (db.pharmacy || []).reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.cost) || 0), 0)
+  const openingStock = Math.max(0, stockValue - billedTotal)
+  if (openingStock > 0) {
+    postJournal('opening', 'OPEN-0002', 'قيد افتتاحي — رصيد المخزون الافتتاحي', '2026-11-01', [
+      { account: '1140', debit: openingStock, credit: 0, label: 'رصيد افتتاحي' },
+      { account: '3010', debit: 0, credit: openingStock, label: 'رأس المال' },
+    ])
+  }
+  for (const po of [...(db.purchases || [])].sort((a, b) => String(a.poId).localeCompare(String(b.poId)))) {
+    if (po.billStatus === 'مفوتر' || po.billStatus === 'مدفوع') journalPoBill(po)
+    if (po.billStatus === 'مدفوع') journalBillPay(po)
+  }
   if (db.journal.length) saveDb()
 }
 
@@ -333,6 +470,7 @@ function runAction(name, body, user) {
     if (item.qty < qty) return [400, { error: `الرصيد غير كافٍ (المتاح ${item.qty})` }]
     item.qty -= qty
     item.updatedAt = new Date().toISOString()
+    addMove(item.sku, item.name, -qty, locationName(item.location), 'صرف للمرضى', 'dispense', `${item.sku}-${Date.now()}`, 'صرف من الصيدلية')
     const saleAmount = qty * (Number(item.price) || 0)
     if (saleAmount > 0) {
       postJournal('dispense', `${item.sku}-${item.updatedAt}`, `بيع صيدلية: ${item.name} ×${qty}`, undefined, [
@@ -348,24 +486,49 @@ function runAction(name, body, user) {
     const month = body.month // 'YYYY-MM'
     if (!/^\d{4}-\d{2}$/.test(String(month || ''))) return [400, { error: 'صيغة الشهر غير صحيحة' }]
     if (db.payroll.some((p) => p.month === month)) return [400, { error: 'مرتبات هذا الشهر مولدة بالفعل' }]
+    const prof = payrollProfile()
+    const s = getSettings()
+    const attRules = s.attendance || DEFAULT_SETTINGS.attendance
     const [y, m] = month.split('-').map(Number)
     const runId = `PR-${y}-${String(m).padStart(2, '0')}`
     let n = 0
+    const totals = { gross: 0, siEmployer: 0, siTotal: 0, net: 0, deductions: 0 }
     const slips = db.employees.map((e) => {
       const basic = Number(e.salary) || 0
-      const allowance = Math.round(basic * 0.1)
-      const deduction = Math.round(basic * 0.01)
+      const housing = Math.round(basic * prof.housingRate)
+      const transport = Math.round(basic * prof.transportRate)
+      const other = Number(e.otherAllowance) || 0
+      const gross = basic + housing + transport + other
+      const siBase = Math.min(basic + housing, prof.cap)
+      const gosiEmp = Math.round(siBase * prof.empRate)
+      const gosiEmployer = Math.round(siBase * prof.employerRate)
+      const att = (db.attendance || []).find((a) => a.empId === e.empId && a.month === month) || {}
+      const lateMin = Math.max(0, (att.lateMinutes || 0) - (attRules.graceMinutes || 0) * (att.lateCount || 0))
+      const lateDeduction = Math.round(lateMin * (attRules.latePerMinute || 0))
+      const absenceDeduction = Math.round((att.absenceDays || 0) * (gross / (attRules.absenceDivisor || 30)))
+      const attDeductions = lateDeduction + absenceDeduction
+      const net = gross - gosiEmp - attDeductions
+      const years = e.hireDate ? (Date.now() - new Date(e.hireDate).getTime()) / (365.25 * 864e5) : 0
+      const eosRate = years < prof.eosFirstYears ? prof.eosFirstRate / 12 : prof.eosLaterRate / 12
+      const eosAccrual = Math.round(gross * eosRate)
+      totals.gross += gross; totals.siEmployer += gosiEmployer
+      totals.siTotal += gosiEmp + gosiEmployer; totals.net += net; totals.deductions += attDeductions
       return {
         payslipId: `PS-${String(m).padStart(2, '0')}-${String(++n).padStart(3, '0')}`,
-        runId, month, empId: e.empId, name: e.name,
-        basic, allowance, deduction, net: basic + allowance - deduction,
+        runId, month, empId: e.empId, name: e.name, country: s.country,
+        basic, housing, transport, otherAllowance: other, gross,
+        siBase, gosiEmp, gosiEmployer,
+        lateMinutes: att.lateMinutes || 0, lateCount: att.lateCount || 0, absenceDays: att.absenceDays || 0,
+        lateDeduction, absenceDeduction, attDeductions,
+        allowance: housing + transport + other, deduction: gosiEmp + attDeductions,
+        net, eosAccrual,
         createdAt: new Date().toISOString(),
       }
     })
     db.payroll.push(...slips)
-    journalPayroll(runId, month, slips.reduce((s, p) => s + p.net, 0))
+    journalPayroll(runId, month, totals)
     saveDb()
-    return [200, { runId, count: slips.length }]
+    return [200, { runId, count: slips.length, totals }]
   }
 
   if (name === 'invoice-from-visit') {
@@ -381,7 +544,7 @@ function runAction(name, body, user) {
       if (l && l.label && Number(l.price) > 0) lines.push({ label: String(l.label), qty: Math.max(1, parseInt(l.qty, 10) || 1), price: Number(l.price) })
     }
     const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0)
-    const vat = Math.round(subtotal * 0.14)
+    const vat = Math.round(subtotal * vatRate())
     const inv = {
       id: nextId(db.invoices, 'id', 'INV-', 4), visitId: v.visitId, mrn: v.mrn,
       patientName: v.patientName, date: new Date().toISOString().slice(0, 10),
@@ -395,6 +558,96 @@ function runAction(name, body, user) {
     return [200, inv]
   }
 
+  if (name === 'invoice-direct') {
+    const patient = db.patients.find((x) => x.mrn === String(body.mrn || ''))
+    if (!patient) return [404, { error: 'المريض غير موجود' }]
+    const lines = []
+    for (const l of body.lines || []) {
+      if (l && String(l.label || '').trim() && Number(l.price) > 0) {
+        lines.push({ label: String(l.label).trim(), qty: Math.max(1, parseInt(l.qty, 10) || 1), price: Number(l.price) })
+      }
+    }
+    if (!lines.length) return [400, { error: 'أضف بنداً واحداً على الأقل بسعر صحيح' }]
+    const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0)
+    const vat = Math.round(subtotal * vatRate())
+    const kind = body.kind === 'تأمين' ? 'تأمين' : 'نقدي'
+    let insurer = kind === 'تأمين' ? (body.insurer || patient.insurer || null) : null
+    if (insurer === 'نقدي') insurer = null
+    const inv = {
+      id: nextId(db.invoices, 'id', 'INV-', 4), visitId: null, mrn: patient.mrn,
+      patientName: patient.name, date: new Date().toISOString().slice(0, 10),
+      lines, subtotal, vat, total: subtotal + vat,
+      kind, insurer, status: 'غير مدفوعة', direct: true,
+      createdAt: new Date().toISOString(),
+    }
+    db.invoices.push(inv)
+    journalInvoice(inv)
+    saveDb()
+    return [200, inv]
+  }
+
+  if (name === 'po-send') {
+    const po = db.purchases.find((x) => x.poId === body.poId)
+    if (!po) return [404, { error: 'أمر الشراء غير موجود' }]
+    if (po.status !== 'مسودة') return [400, { error: 'لا يمكن إرسال أمر بهذه الحالة' }]
+    po.status = 'مرسل'
+    po.sentAt = new Date().toISOString()
+    saveDb()
+    return [200, po]
+  }
+
+  if (name === 'po-receive') {
+    const po = db.purchases.find((x) => x.poId === body.poId)
+    if (!po) return [404, { error: 'أمر الشراء غير موجود' }]
+    if (!['مرسل', 'مستلم جزئياً'].includes(po.status)) return [400, { error: 'لا يمكن الاستلام لهذا الأمر' }]
+    const byLine = {}
+    for (const l of body.lines || []) byLine[l.sku] = Math.max(0, parseInt(l.qty, 10) || 0)
+    let moved = 0
+    for (const line of po.lines || []) {
+      const add = Math.min(byLine[line.sku] || 0, line.qty - (line.received || 0))
+      if (add <= 0) continue
+      const item = db.pharmacy.find((x) => x.sku === line.sku)
+      if (!item) return [400, { error: `الصنف ${line.sku} غير موجود بالمخزون` }]
+      item.qty += add
+      item.updatedAt = new Date().toISOString()
+      line.received = (line.received || 0) + add
+      addMove(line.sku, line.name || item.name, add, `المورد: ${po.supName}`, locationName(item.location), 'purchase', po.poId, `استلام أمر شراء ${po.poId}`)
+      moved += add
+    }
+    if (!moved) return [400, { error: 'لا توجد كميات جديدة للاستلام' }]
+    po.status = (po.lines || []).every((l) => (l.received || 0) >= l.qty) ? 'مستلم' : 'مستلم جزئياً'
+    po.lastReceiptAt = new Date().toISOString()
+    saveDb()
+    return [200, po]
+  }
+
+  if (name === 'po-bill') {
+    const po = db.purchases.find((x) => x.poId === body.poId)
+    if (!po) return [404, { error: 'أمر الشراء غير موجود' }]
+    if (!['مستلم جزئياً', 'مستلم'].includes(po.status)) return [400, { error: 'استلم البضاعة أولاً قبل إنشاء الفاتورة' }]
+    if (po.billId) return [400, { error: 'لهذا الأمر فاتورة مورد بالفعل' }]
+    const billTotal = (po.lines || []).reduce((s, l) => s + (l.received || 0) * (Number(l.cost) || 0), 0)
+    if (!billTotal) return [400, { error: 'لا توجد كميات مستلمة للفوترة' }]
+    po.billId = 'BILL-' + po.poId.slice(3)
+    po.billTotal = billTotal
+    po.billDate = new Date().toISOString().slice(0, 10)
+    po.billStatus = 'مفوتر'
+    journalPoBill(po)
+    saveDb()
+    return [200, po]
+  }
+
+  if (name === 'bill-pay') {
+    const po = db.purchases.find((x) => x.poId === body.poId)
+    if (!po) return [404, { error: 'أمر الشراء غير موجود' }]
+    if (po.billStatus !== 'مفوتر') return [400, { error: 'لا توجد فاتورة مفتوحة للسداد' }]
+    po.billStatus = 'مدفوع'
+    po.paidDate = new Date().toISOString().slice(0, 10)
+    journalBillPay(po)
+    saveDb()
+    return [200, po]
+  }
+
   return [400, { error: 'إجراء غير معروف' }]
 }
 
@@ -403,11 +656,21 @@ async function handleApi(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean) // ['api', ...]
   const user = getSessionUser(req)
 
+  // public settings (no auth): what the website needs to render prices and identity
+  if (url.pathname === '/api/public' && req.method === 'GET') {
+    const s = getSettings()
+    return send(res, 200, {
+      clinicName: s.clinicName, tagline: s.tagline, phone: s.phone, email: s.email,
+      address: s.address, currency: s.currency, vatRate: s.vatRate, country: s.country,
+    })
+  }
+
   // auth
   if (url.pathname === '/api/login' && req.method === 'POST') {
     const body = await readBody(req)
     const u = db.users.find((x) => x.username === String(body.username || '').trim().toLowerCase())
     if (!u || !verify(u, body.password)) return send(res, 401, { error: 'بيانات الدخول غير صحيحة' })
+    if (u.active === false) return send(res, 403, { error: 'الحساب موقوف — راجع مدير النظام' })
     const token = newToken()
     db.sessions[token] = { username: u.username, expires: Date.now() + 7 * 864e5 }
     saveDb()
@@ -478,7 +741,16 @@ async function handleApi(req, res, url) {
 
     if (req.method === 'GET') {
       if (!can(user, collection, false)) return send(res, 403, { error: 'غير مصرح' })
-      const rows = db[collection]
+      let rows = db[collection]
+      if (user.role === 'employee') {
+        if (['leaves', 'tickets', 'attendance', 'payroll'].includes(collection)) rows = rows.filter((r) => r.empId === user.empId)
+        else if (collection === 'employees') rows = rows.filter((r) => r.empId === user.empId)
+        else if (collection === 'commissions') {
+          const me = db.employees.find((e) => e.empId === user.empId)
+          rows = rows.filter((r) => me && r.doctor === me.name)
+        }
+      }
+      if (collection === 'users') rows = rows.map(publicUserFull)
       if (id) {
         const row = rows.find((r) => String(rowId(collection, r)) === id)
         return row ? send(res, 200, row) : send(res, 404, { error: 'غير موجود' })
@@ -488,7 +760,33 @@ async function handleApi(req, res, url) {
     }
     if (req.method === 'POST') {
       if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
-      const row = { ...(await readBody(req)), createdAt: new Date().toISOString() }
+      const bodyRow = await readBody(req)
+      if (collection === 'users') {
+        const username = String(bodyRow.username || '').trim().toLowerCase()
+        if (!/^[a-z0-9._-]{3,}$/.test(username)) return send(res, 400, { error: 'اسم مستخدم غير صالح (حروف لاتينية وأرقام)' })
+        if (db.users.some((u) => u.username === username)) return send(res, 400, { error: 'اسم المستخدم موجود بالفعل' })
+        if (!bodyRow.password || String(bodyRow.password).length < 6) return send(res, 400, { error: 'كلمة المرور 6 أحرف على الأقل' })
+        if (!['admin', 'doctor', 'reception', 'accountant', 'employee'].includes(bodyRow.role)) return send(res, 400, { error: 'دور غير صالح' })
+        const { salt, hash } = hashPassword(bodyRow.password)
+        const nu = {
+          username, salt, hash, role: bodyRow.role, name: String(bodyRow.name || username),
+          empId: bodyRow.empId || null, active: true,
+          inviteStatus: bodyRow.inviteStatus || null, invitedAt: bodyRow.invitedAt || null,
+          createdAt: new Date().toISOString(),
+        }
+        db.users.push(nu)
+        saveDb()
+        return send(res, 200, publicUserFull(nu))
+      }
+      const row = { ...bodyRow, createdAt: new Date().toISOString() }
+      if (user.role === 'employee') {
+        if (!['leaves', 'tickets'].includes(collection)) return send(res, 403, { error: 'غير مصرح' })
+        row.empId = user.empId
+        const me = db.employees.find((e) => e.empId === user.empId)
+        row.name = me ? me.name : user.name
+        row.status = collection === 'leaves' ? 'قيد المراجعة' : 'مطلوبة'
+        delete row.id
+      }
       assignId(collection, row)
       db[collection].push(row)
       if (collection === 'invoices') journalInvoice(row)
@@ -500,6 +798,31 @@ async function handleApi(req, res, url) {
       if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
       const row = db[collection].find((r) => String(rowId(collection, r)) === id)
       if (!row) return send(res, 404, { error: 'غير موجود' })
+      if (user.role === 'employee') {
+        const patch = await readBody(req)
+        const own = ['leaves', 'tickets'].includes(collection) && row.empId === user.empId
+        if (!own || patch.status !== 'ملغاة' || !['قيد المراجعة', 'مطلوبة'].includes(row.status)) return send(res, 403, { error: 'غير مصرح' })
+        row.status = 'ملغاة'
+        row.updatedAt = new Date().toISOString()
+        saveDb()
+        return send(res, 200, row)
+      }
+      if (collection === 'users') {
+        const patch = await readBody(req)
+        if (patch.password) {
+          if (String(patch.password).length < 6) return send(res, 400, { error: 'كلمة المرور 6 أحرف على الأقل' })
+          const { salt, hash } = hashPassword(patch.password)
+          row.salt = salt
+          row.hash = hash
+          delete patch.password
+        }
+        delete patch.username
+        delete patch.salt
+        delete patch.hash
+        Object.assign(row, patch, { updatedAt: new Date().toISOString() })
+        saveDb()
+        return send(res, 200, publicUserFull(row))
+      }
       const wasPaid = collection === 'invoices' && row.status === 'مدفوعة'
       Object.assign(row, await readBody(req), { updatedAt: new Date().toISOString() })
       if (collection === 'invoices' && !wasPaid && row.status === 'مدفوعة') journalPayment(row)
@@ -508,6 +831,8 @@ async function handleApi(req, res, url) {
     }
     if (req.method === 'DELETE' && id) {
       if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
+      if (user.role === 'employee') return send(res, 403, { error: 'غير مصرح' })
+      if (collection === 'users' && id === 'admin') return send(res, 400, { error: 'لا يمكن حذف حساب المدير' })
       const i = db[collection].findIndex((r) => String(rowId(collection, r)) === id)
       if (i < 0) return send(res, 404, { error: 'غير موجود' })
       db[collection].splice(i, 1)

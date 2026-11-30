@@ -5,6 +5,7 @@ import {
   Menu, X, Phone, Clock, CalendarCheck, MapPin, Mail, MoonStar, ArrowLeft,
 } from 'lucide-react'
 import { CLINIC, NAV } from '../data/clinic'
+import { applySettings } from '../lib/settings'
 
 function ScrollReset({ scrollRef }) {
   const { pathname } = useLocation()
@@ -39,6 +40,9 @@ export default function SiteLayout() {
   const { pathname } = useLocation()
 
   useEffect(() => { setOpen(false) }, [pathname])
+  useEffect(() => {
+    fetch('/api/public').then((r) => (r.ok ? r.json() : null)).then((s) => s && applySettings(s)).catch(() => {})
+  }, [])
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : ''
     return () => { document.body.style.overflow = '' }

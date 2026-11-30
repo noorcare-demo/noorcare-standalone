@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Check, Printer } from 'lucide-react'
+import { Plus, Check, Printer, FilePlus2 } from 'lucide-react'
 import { db } from '../../lib/api'
+import { vatPct } from '../../lib/settings'
 import { CLINIC } from '../../data/clinic'
-import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Select, TableWrap, Th, Td, money } from '../ui'
+import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
 export default function InvoicesTab() {
   const [rows, setRows] = useState(null)
   const [visits, setVisits] = useState([])
   const [showNew, setShowNew] = useState(false)
+  const [showDirect, setShowDirect] = useState(false)
   const [view, setView] = useState(null)
   const [filter, setFilter] = useState('الكل')
 
@@ -43,6 +45,7 @@ export default function InvoicesTab() {
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${filter === f ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}>{f}</button>
           ))}
           <Btn onClick={() => setShowNew(true)} disabled={uninvoiced.length === 0}><Plus size={15} /> فاتورة من زيارة</Btn>
+          <Btn variant="secondary" onClick={() => setShowDirect(true)}><FilePlus2 size={15} /> فاتورة بدون زيارة</Btn>
         </div>
       </div>
 
@@ -62,7 +65,7 @@ export default function InvoicesTab() {
                 <Td className="font-mono text-xs">{i.id}</Td>
                 <Td>{i.date}</Td>
                 <Td className="font-bold">{i.patientName}</Td>
-                <Td className="font-mono text-xs">{i.visitId}</Td>
+                <Td className="font-mono text-xs">{i.visitId || <span className="font-sans text-primary/40">مباشرة</span>}</Td>
                 <Td>{i.kind}{i.insurer ? ` — ${i.insurer}` : ''}</Td>
                 <Td className="font-bold">{money(i.total)}</Td>
                 <Td><Badge>{i.status}</Badge></Td>
@@ -95,8 +98,98 @@ export default function InvoicesTab() {
         </Modal>
       )}
 
+      {showDirect && <DirectInvoice onClose={() => setShowDirect(false)} onSaved={() => { setShowDirect(false); load() }} />}
       {view && <InvoiceView inv={view} onClose={() => setView(null)} />}
     </div>
+  )
+}
+
+function DirectInvoice({ onClose, onSaved }) {
+  const [patients, setPatients] = useState([])
+  const [insurers, setInsurers] = useState([])
+  const [mrn, setMrn] = useState('')
+  const [kind, setKind] = useState('نقدي')
+  const [insurer, setInsurer] = useState('')
+  const [lines, setLines] = useState([{ label: '', qty: 1, price: '' }])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    db.list('patients').then((r) => { setPatients(r.sort((a, b) => a.name.localeCompare(b.name, 'ar'))); setMrn((r[0] || {}).mrn || '') }).catch(() => {})
+    db.list('insurers').then(setInsurers).catch(() => {})
+  }, [])
+
+  const setLine = (i, k, v) => {
+    const next = [...lines]
+    next[i] = { ...next[i], [k]: v }
+    setLines(next)
+  }
+  const subtotal = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0)
+  const vat = Math.round(subtotal * vatPct() / 100)
+
+  async function save() {
+    setError('')
+    const clean = lines.filter((l) => l.label.trim() && Number(l.price) > 0)
+    if (!mrn) { setError('اختر المريض'); return }
+    if (!clean.length) { setError('أضف بنداً واحداً على الأقل بسعر صحيح'); return }
+    setBusy(true)
+    try {
+      await db.action('invoice-direct', { mrn, kind, insurer: kind === 'تأمين' ? insurer : undefined, lines: clean })
+      onSaved()
+    } catch (e) { setError(e.message); setBusy(false) }
+  }
+
+  return (
+    <Modal title="فاتورة بدون زيارة (خدمة مباشرة)" onClose={onClose} wide>
+      <div className="space-y-3">
+        <p className="text-xs text-primary/60">للخدمات اللي بتتباع من غير كشف: تحاليل أو أشعة أو أدوية أو خدمات مباشرة للمريض.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="المريض" required>
+            <Select value={mrn} onChange={(e) => setMrn(e.target.value)}>
+              {patients.map((p) => <option key={p.mrn} value={p.mrn}>{p.name} — {p.mrn}</option>)}
+            </Select>
+          </Field>
+          <Field label="طريقة الدفع">
+            <Select value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option>نقدي</option>
+              <option>تأمين</option>
+            </Select>
+          </Field>
+        </div>
+        {kind === 'تأمين' && (
+          <Field label="شركة التأمين">
+            <Select value={insurer} onChange={(e) => setInsurer(e.target.value)}>
+              <option value="">— اختر —</option>
+              {insurers.map((i) => <option key={i.code} value={i.name}>{i.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        <div className="space-y-2">
+          <div className="grid grid-cols-[1fr_70px_110px_36px] gap-2 text-[11px] font-bold text-primary/60 px-1">
+            <span>البيان</span><span>كمية</span><span>سعر</span><span></span>
+          </div>
+          {lines.map((l, i) => (
+            <div key={i} className="grid grid-cols-[1fr_70px_110px_36px] gap-2 items-center">
+              <Input value={l.label} onChange={(e) => setLine(i, 'label', e.target.value)} placeholder="مثال: صورة دم كاملة CBC (تحليل)" />
+              <Input type="number" min="1" value={l.qty} onChange={(e) => setLine(i, 'qty', e.target.value)} dir="ltr" />
+              <Input type="number" min="0" value={l.price} onChange={(e) => setLine(i, 'price', e.target.value)} dir="ltr" placeholder="0" />
+              <button onClick={() => setLines(lines.filter((_, j) => j !== i))} className="text-red-500 hover:bg-red-50 rounded-lg p-1.5 text-lg leading-none">×</button>
+            </div>
+          ))}
+          <Btn size="sm" variant="ghost" onClick={() => setLines([...lines, { label: '', qty: 1, price: '' }])}><Plus size={13} /> إضافة بند</Btn>
+        </div>
+        <div className="space-y-1 border-t border-primary/10 pt-2 text-sm">
+          <div className="flex justify-between"><span>الإجمالي قبل الضريبة</span><span>{money(subtotal)}</span></div>
+          <div className="flex justify-between"><span>ضريبة ق.م ({vatPct()}%)</span><span>{money(vat)}</span></div>
+          <div className="flex justify-between font-display font-bold text-primary text-base"><span>الإجمالي المستحق</span><span>{money(subtotal + vat)}</span></div>
+        </div>
+        {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
+        <div className="flex gap-2 pt-1">
+          <Btn onClick={save} disabled={busy} className="flex-1">إنشاء الفاتورة</Btn>
+          <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
+        </div>
+      </div>
+    </Modal>
   )
 }
 
@@ -108,7 +201,7 @@ function InvoiceView({ inv, onClose }) {
           <span>{CLINIC.name}</span><span dir="ltr">{inv.date}</span>
         </div>
         <div className="bg-primary/4 rounded-xl p-3">
-          <b>{inv.patientName}</b> ({inv.mrn}) — زيارة {inv.visitId}
+          <b>{inv.patientName}</b> ({inv.mrn}) — {inv.visitId ? `زيارة ${inv.visitId}` : 'فاتورة مباشرة بدون زيارة'}
           <div className="text-xs text-primary/60 mt-0.5">{inv.kind}{inv.insurer ? ` — ${inv.insurer}` : ''}</div>
         </div>
         <table className="w-full">
@@ -125,7 +218,7 @@ function InvoiceView({ inv, onClose }) {
         </table>
         <div className="space-y-1 text-sm border-t border-primary/10 pt-2">
           <Row k="الإجمالي قبل الضريبة" v={money(inv.subtotal)} />
-          <Row k="ضريبة القيمة المضافة (14%)" v={money(inv.vat)} />
+          <Row k={`ضريبة القيمة المضافة (${vatPct()}%)`} v={money(inv.vat)} />
           <Row k="الإجمالي المستحق" v={money(inv.total)} bold />
         </div>
         <div className="flex items-center justify-between pt-2">

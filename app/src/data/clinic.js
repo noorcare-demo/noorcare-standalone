@@ -1,6 +1,7 @@
 import {
   Stethoscope, HeartPulse, Bone, Baby, Flower2, Sparkles, Ear, Smile, Eye,
 } from 'lucide-react'
+import { fmtMoney } from '../lib/settings'
 
 export const HERO_IMAGE = '/assets/hero.webp'
 
@@ -139,5 +140,5 @@ export function formatDateAr(iso) {
 }
 
 export function egyptian(n) {
-  return `${Number(n || 0).toLocaleString('en-US')} ج.م`
+  return fmtMoney(n)
 }
