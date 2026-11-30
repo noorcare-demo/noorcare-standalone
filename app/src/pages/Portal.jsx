@@ -82,7 +82,8 @@ function QueueHero({ queue }) {
 export default function Portal() {
   const [data, setData] = useState(null)
   const [checking, setChecking] = useState(true)
-  const [form, setForm] = useState({ ref: '', phone: '' })
+  const [form, setForm] = useState({ phone: '', mrn: '' })
+  const [candidates, setCandidates] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -99,17 +100,26 @@ export default function Portal() {
     return () => clearInterval(t)
   }, [mrn, load])
 
-  async function login(e) {
-    e.preventDefault()
+  async function doLogin(payload) {
     setBusy(true); setErr('')
     try {
-      await req('POST', '/api/portal/login', form)
+      const res = await req('POST', '/api/portal/login', payload)
+      if (res && res.needPick) { setCandidates(res.candidates || []); return }
+      setCandidates(null)
       setData(await load())
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
+  async function login(e) {
+    if (e && e.preventDefault) e.preventDefault()
+    await doLogin({ phone: form.phone, mrn: form.mrn })
+  }
+  function pick(mrn) {
+    setForm((f) => ({ ...f, mrn }))
+    doLogin({ phone: form.phone, mrn })
+  }
   async function logout() {
     await req('POST', '/api/portal/logout').catch(() => {})
-    setData(null); setForm({ ref: '', phone: '' })
+    setData(null); setForm({ phone: '', mrn: '' }); setCandidates(null)
   }
 
   if (checking) return <div className="min-h-[50vh] grid place-items-center text-primary"><Loader2 className="animate-spin" size={30} /></div>
@@ -121,23 +131,33 @@ export default function Portal() {
           <div className="text-center mb-5">
             <div className="w-14 h-14 rounded-2xl bg-primary/8 text-primary grid place-items-center mx-auto mb-3"><UserRound size={26} /></div>
             <h2 className="font-display font-black text-primary text-xl">بوابة المريض</h2>
-            <p className="text-sm text-primary/50 mt-1">ادخل برقم حجزك ورقم جوالك لمتابعة دورك ومواعيدك ونتائجك</p>
+            <p className="text-sm text-primary/50 mt-1">ادخل برقم جوالك لمتابعة دورك ومواعيدك ونتائجك وفواتيرك</p>
           </div>
           <form onSubmit={login} className="space-y-3">
             <div>
-              <span className="block text-xs font-semibold text-primary/70 mb-1">رقم الحجز</span>
-              <input dir="ltr" className={inputCls} placeholder="BK-0003" value={form.ref}
-                onChange={(e) => setForm({ ...form, ref: e.target.value })} required />
-            </div>
-            <div>
               <span className="block text-xs font-semibold text-primary/70 mb-1">رقم الجوال</span>
-              <input dir="ltr" className={inputCls} placeholder="05xxxxxxxx" value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+              <input dir="ltr" className={inputCls} placeholder="05xxxxxxxx" value={form.phone} inputMode="tel"
+                onChange={(e) => { setForm({ phone: e.target.value, mrn: '' }); setCandidates(null) }} required />
             </div>
+            {candidates && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-primary/70">الرقم مسجل لأكثر من ملف — اختر ملفك:</p>
+                <div className="rounded-xl border border-primary/10 divide-y divide-primary/5 overflow-hidden">
+                  {candidates.map((c) => (
+                    <button key={c.mrn} type="button" onClick={() => pick(c.mrn)}
+                      className={`w-full text-right px-3 py-2 hover:bg-primary/5 ${form.mrn === c.mrn ? 'bg-primary/8' : ''}`}>
+                      <div className="text-sm font-semibold text-primary">{c.name}</div>
+                      <div className="text-[11px] text-primary/50"><span className="font-mono">{c.mrn}</span>{c.nationalId ? <> · هوية <span dir="ltr">{c.nationalId}</span></> : null}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {err && <div className="text-sm text-red-600 bg-red-50 rounded-xl px-3 py-2 font-semibold">{err}</div>}
             <button disabled={busy} className="w-full py-3 rounded-xl bg-primary text-white font-display font-bold hover:bg-primary/90 transition disabled:opacity-50">
               {busy ? 'جاري الدخول...' : 'دخول'}
             </button>
+            <p className="text-[11px] text-primary/45 leading-relaxed text-center">نسخة تجريبية: الدخول برقم الجوال فقط — في التشغيل الحقيقي يُضاف رمز تحقق يُرسل برسالة نصية.</p>
           </form>
         </div>
       </div>

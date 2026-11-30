@@ -1075,19 +1075,60 @@ async function handleApi(req, res, url) {
     return send(res, user ? 200 : 401, user ? { user: publicUser(user) } : { error: 'غير مسجل' })
   }
 
-  // patient portal (public auth by booking ref + mobile)
+  // patient portal (public auth by mobile number — رقم الحجز اختياري للتوافق)
   if (url.pathname === '/api/portal/login' && req.method === 'POST') {
     const body = await readBody(req)
-    const ref = String(body.ref || '').trim().toUpperCase()
     const phone = digits(body.phone)
-    const booking = db.bookings.find((b) => String(b.ref).toUpperCase() === ref && digits(b.phone) === phone)
-    if (!booking) return send(res, 401, { error: 'رقم الحجز أو رقم الجوال غير صحيح' })
-    const patient = db.patients.find((x) => digits(x.phone) === phone) || db.patients.find((x) => x.name === booking.name)
-    if (!patient) return send(res, 404, { error: 'لا يوجد ملف مريض مرتبط بهذا الحجز — راجع الاستقبال' })
+    if (phone.length < 7) return send(res, 400, { error: 'اكتب رقم الجوال كاملاً' })
+
+    // حد بسيط لمحاولات الدخول من نفس الجهاز (حماية تجريبية)
+    const ip = String((req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress || 'unknown').trim()
+    const now = Date.now()
+    if (!db.portalAttempts) db.portalAttempts = {}
+    const rec = db.portalAttempts[ip] && now - db.portalAttempts[ip].since < 10 * 60 * 1000
+      ? db.portalAttempts[ip]
+      : { count: 0, since: now }
+    if (rec.count >= 20) return send(res, 429, { error: 'محاولات دخول كثيرة من نفس الجهاز — جرّب بعد عشر دقائق' })
+    const bump = () => { rec.count += 1; db.portalAttempts[ip] = rec; saveDb() }
+
+    // كل الملفات المسجلة بنفس الجوال (الأهل يتشاركون نفس الرقم)
+    const matches = db.patients.filter((x) => digits(x.phone) === phone)
+    const wantedMrn = String(body.mrn || '').trim()
+    const ref = String(body.ref || '').trim().toUpperCase()
+
+    let patient = null
+    if (wantedMrn) {
+      patient = matches.find((x) => x.mrn === wantedMrn) || null
+      if (!patient) { bump(); return send(res, 403, { error: 'الملف المختار لا يطابق رقم الجوال' }) }
+    } else if (ref) {
+      const booking = db.bookings.find((b) => String(b.ref).toUpperCase() === ref && digits(b.phone) === phone)
+      if (!booking) { bump(); return send(res, 401, { error: 'رقم الحجز لا يطابق رقم الجوال' }) }
+      patient = matches[0] || db.patients.find((x) => x.name === booking.name) || null
+    } else if (matches.length === 1) {
+      patient = matches[0]
+    } else if (matches.length > 1) {
+      // أكثر من ملف بنفس الرقم: نطلب اختيار المريض بدل تخمين الملف
+      bump()
+      return send(res, 200, {
+        needPick: true,
+        candidates: matches.slice(0, 12).map((x) => ({ mrn: x.mrn, name: x.name, nationalId: x.nationalId ? '****' + String(x.nationalId).slice(-4) : '' })),
+      })
+    }
+
+    if (!patient) {
+      bump()
+      const booking = db.bookings.find((b) => digits(b.phone) === phone)
+      return send(res, 404, {
+        error: booking
+          ? 'رقمك مسجل في حجز لكن ملف المريض لم يُنشأ بعد — راجع الاستقبال'
+          : 'لا يوجد ملف مريض بهذا الرقم — تأكد من الرقم أو راجع الاستقبال',
+      })
+    }
+    delete db.portalAttempts[ip]
     const token = newToken()
     db.portalSessions[token] = { mrn: patient.mrn, expires: Date.now() + 12 * 36e5 }
     saveDb()
-    return send(res, 200, { name: patient.name }, {
+    return send(res, 200, { name: patient.name, mrn: patient.mrn }, {
       'Set-Cookie': `nc_portal=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${12 * 3600}`,
     })
   }
