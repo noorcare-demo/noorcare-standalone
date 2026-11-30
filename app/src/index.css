@@ -60,3 +60,12 @@ html { scrollbar-width: none; }
 .rise {
   animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@media print {
+  body * { visibility: hidden !important; }
+  #print-area, #print-area * { visibility: visible !important; }
+  #print-area { position: absolute; inset: 0; background: #fff; padding: 10mm; }
+  #print-area table { width: 100%; border-collapse: collapse; }
+  #print-area th, #print-area td { border: 1px solid #ddd; padding: 4px 6px; font-size: 11px; }
+  .no-print { display: none !important; }
+}

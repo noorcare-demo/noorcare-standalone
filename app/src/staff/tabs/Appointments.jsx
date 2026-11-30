@@ -140,7 +140,7 @@ function calendarCells({ y, m }) {
 const SLOTS = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30']
 
 function NewBooking({ onClose, onSaved }) {
-  const [form, setForm] = useState({ name: '', phone: '', specialtyId: SPECIALTIES[0].id, date: new Date().toISOString().slice(0, 10), time: SLOTS[0], notes: '' })
+  const [form, setForm] = useState({ name: '', phone: '', nationalId: '', gender: 'ذكر', age: '', insurer: 'نقدي', specialtyId: SPECIALTIES[0].id, date: new Date().toISOString().slice(0, 10), time: SLOTS[0], notes: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [mode, setMode] = useState('existing') // existing | new
@@ -168,7 +168,10 @@ function NewBooking({ onClose, onSaved }) {
       await db.insert('bookings', {
         kind: 'clinic', service: `عيادة ${spec.name}`, doctor: spec.doctor, price: spec.price,
         date: form.date, time: form.time, name, phone,
-        ...(picked ? { mrn: picked.mrn } : {}),
+        ...(picked ? { mrn: picked.mrn } : {
+          nationalId: form.nationalId.trim(), gender: form.gender,
+          age: form.age === '' ? null : Number(form.age), insurer: form.insurer,
+        }),
         notes: form.notes.trim(),
       })
       onSaved()
@@ -182,8 +185,8 @@ function NewBooking({ onClose, onSaved }) {
     <Modal title="حجز موعد جديد" onClose={onClose}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-1 bg-primary/6 rounded-xl p-1 text-sm font-bold">
-          <button type="button" onClick={() => setMode('existing')} className={`rounded-lg py-1.5 transition ${mode === 'existing' ? 'bg-white text-primary shadow' : 'text-primary/50'}`}>مريض مسجل</button>
-          <button type="button" onClick={() => setMode('new')} className={`rounded-lg py-1.5 transition ${mode === 'new' ? 'bg-white text-primary shadow' : 'text-primary/50'}`}>مريض جديد</button>
+          <button type="button" onClick={() => setMode('existing')} className={`rounded-lg py-2 transition ${mode === 'existing' ? 'bg-white text-primary shadow' : 'text-primary/50'}`}>مريض مسجل — بحث بالاسم أو الهاتف</button>
+          <button type="button" onClick={() => setMode('new')} className={`rounded-lg py-2 transition ${mode === 'new' ? 'bg-white text-primary shadow' : 'text-primary/50'}`}>+ مريض جديد — ملف كامل</button>
         </div>
         {mode === 'existing' ? (
           picked ? (
@@ -211,8 +214,25 @@ function NewBooking({ onClose, onSaved }) {
           )
         ) : (
           <>
-            <Field label="اسم المريض" required><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="رقم الهاتف" required><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} dir="ltr" /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="اسم المريض" required><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+              <Field label="رقم الهاتف" required><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} dir="ltr" /></Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="رقم الهوية / الإقامة"><Input value={form.nationalId} onChange={(e) => setForm({ ...form, nationalId: e.target.value })} dir="ltr" /></Field>
+              <Field label="النوع">
+                <Select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}><option>ذكر</option><option>أنثى</option></Select>
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="السن"><Input type="number" min="0" max="120" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} dir="ltr" /></Field>
+              <Field label="التأمين">
+                <Select value={form.insurer} onChange={(e) => setForm({ ...form, insurer: e.target.value })}>
+                  <option>نقدي</option><option>التعاونية</option><option>بوبا العربية</option><option>ميدغلف</option><option>الراجحي تكافل</option><option>ملاذ</option>
+                </Select>
+              </Field>
+            </div>
+            <p className="text-[11px] text-primary/45 leading-relaxed">يُنشأ ملف المريض تلقائياً عند حفظ الحجز بنفس هذه البيانات، ويظهر فوراً في قائمة المرضى.</p>
           </>
         )}
         <Field label="العيادة">

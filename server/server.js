@@ -294,8 +294,9 @@ function ensureBookingPatient(b, user) {
   if (!p && b.name && digits(b.phone)) {
     p = {
       mrn: '', name: b.name, phone: b.phone,
-      nationalId: b.nationalId || '', gender: '', age: null,
-      insurer: 'نقدي', notes: 'أُنشئ تلقائياً من حجز',
+      nationalId: b.nationalId || '', gender: b.gender || '',
+      age: b.age === null || b.age === undefined || b.age === '' ? null : Number(b.age),
+      insurer: b.insurer || 'نقدي', notes: 'أُنشئ تلقائياً من حجز',
       createdAt: new Date().toISOString(),
     }
     assignId('patients', p)

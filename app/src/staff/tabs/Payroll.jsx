@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Play, Eye } from 'lucide-react'
 import { db } from '../../lib/api'
+import { computeCommissions } from '../../lib/commissions'
 import { getSettings } from '../../lib/settings'
 import { Card, Btn, Empty, Spinner, Modal, TableWrap, Th, Td, money } from '../ui'
 
 export default function PayrollTab() {
   const [rows, setRows] = useState(null)
+  const [commDue, setCommDue] = useState(null)
   const [month, setMonth] = useState(null)
   const [view, setView] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -13,6 +15,16 @@ export default function PayrollTab() {
 
   const load = () => db.list('payroll').then(setRows).catch(() => setRows([]))
   useEffect(() => { load() }, [])
+  // عمولات الأطباء لنفس الشهر — تُحسب بقواعد الإدارة في شاشة العمولات
+  useEffect(() => {
+    if (!month) return
+    Promise.all([db.list('commissions'), db.list('invoices'), db.list('visits')])
+      .then(([rules, invoices, visits]) => {
+        const { total } = computeCommissions({ invoices, visits, rules, from: `${month}-01`, to: `${month}-31` })
+        setCommDue(total)
+      })
+      .catch(() => setCommDue(null))
+  }, [month])
 
   const months = useMemo(() => [...new Set((rows || []).map((p) => p.month))].sort().reverse(), [rows])
   useEffect(() => { if (!month && months.length) setMonth(months[0]) }, [months, month])
@@ -35,6 +47,12 @@ export default function PayrollTab() {
 
   return (
     <div className="space-y-4">
+      {commDue != null && (
+        <Card className="p-3 flex items-center justify-between">
+          <span className="text-sm text-primary/60 font-bold">عمولات الأطباء المستحقة لشهر {month} (بقواعد الإدارة — تُصرف مع مرتبات الشهر)</span>
+          <span className="font-display font-bold text-secondary">{money(commDue)}</span>
+        </Card>
+      )}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-xl text-primary">المرتبات <span className="text-xs text-primary/50">({country === 'SA' ? 'قواعد السعودية — GOSI' : 'قواعد مصر — التأمينات'})</span></h2>
         <div className="flex gap-2 items-center">

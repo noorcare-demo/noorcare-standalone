@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, BookOpen, Landmark, Wallet2, Scale, FileText, Loader2 } from 'lucide-react'
 import { db } from '../../lib/api'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
+import AccountingReports from './AccountingReports'
 
 const REF_LABEL = { invoice: 'فاتورة', payment: 'تحصيل', payroll: 'مرتبات', expense: 'مصروف', dispense: 'صيدلية', opening: 'قيد افتتاحي', 'po-bill': 'فاتورة مورد', 'bill-pay': 'سداد مورد' }
 const SUBTABS = [
@@ -164,66 +165,7 @@ export default function AccountingTab() {
         </div>
       )}
 
-      {sub === 'reports' && (
-        <div className="grid lg:grid-cols-2 gap-4">
-          <Card className="p-4">
-            <h3 className="font-display font-bold text-primary mb-3 flex items-center gap-2"><Scale size={16} /> ميزان المراجعة</h3>
-            <TableWrap>
-              <thead><tr className="border-b border-primary/10 bg-primary/3">
-                <Th>الحساب</Th><Th>مدين</Th><Th>دائن</Th>
-              </tr></thead>
-              <tbody>
-                {accounts.map((a) => {
-                  const b = signed(a.code)
-                  const bal = b.debit - b.credit
-                  return (
-                    <tr key={a.code} className="border-b border-primary/5">
-                      <Td className="font-semibold">{a.code} — {a.name}</Td>
-                      <Td className="font-bold">{bal > 0 ? money(bal) : '—'}</Td>
-                      <Td className="font-bold">{bal < 0 ? money(-bal) : '—'}</Td>
-                    </tr>
-                  )
-                })}
-                {(() => {
-                  const td = accounts.reduce((s, a) => s + Math.max(0, signed(a.code).debit - signed(a.code).credit), 0)
-                  const tc = accounts.reduce((s, a) => s + Math.max(0, signed(a.code).credit - signed(a.code).debit), 0)
-                  return (
-                    <tr className="bg-primary/4 font-display font-bold">
-                      <Td>الإجمالي</Td><Td className="text-primary">{money(td)}</Td><Td className="text-primary">{money(tc)}</Td>
-                    </tr>
-                  )
-                })()}
-              </tbody>
-            </TableWrap>
-          </Card>
-          <Card className="p-4">
-            <h3 className="font-display font-bold text-primary mb-3 flex items-center gap-2"><FileText size={16} /> قائمة الدخل</h3>
-            <div className="space-y-1.5 text-sm">
-              <div className="text-xs font-bold text-primary/50 mb-1">الإيرادات (حسب القسم)</div>
-              {accounts.filter((a) => a.type === 'إيرادات').map((a) => (
-                <div key={a.code} className="flex justify-between border-b border-primary/5 py-1">
-                  <span>{a.name}</span><b>{money(balanceOf(a))}</b>
-                </div>
-              ))}
-              <div className="flex justify-between py-1 font-bold text-primary border-b-2 border-primary/15">
-                <span>إجمالي الإيرادات</span><span>{money(revenue)}</span>
-              </div>
-              <div className="text-xs font-bold text-primary/50 mt-3 mb-1">المصروفات</div>
-              {accounts.filter((a) => a.type === 'مصروفات').map((a) => (
-                <div key={a.code} className="flex justify-between border-b border-primary/5 py-1">
-                  <span>{a.name}</span><b>{money(balanceOf(a))}</b>
-                </div>
-              ))}
-              <div className="flex justify-between py-1 font-bold text-primary border-b-2 border-primary/15">
-                <span>إجمالي المصروفات</span><span>{money(expenseTotal)}</span>
-              </div>
-              <div className={`flex justify-between pt-2 font-display font-bold text-base ${net >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-                <span>صافي {net >= 0 ? 'ربح' : 'خسارة'} الفترة</span><span>{money(Math.abs(net))}</span>
-              </div>
-            </div>
-          </Card>
-        </div>
-      )}
+      {sub === 'reports' && <AccountingReports />}
 
       {view && <JournalView je={view} accounts={accounts} onClose={() => setView(null)} />}
       {showExp && <ExpenseForm onClose={() => setShowExp(false)} onSaved={() => { setShowExp(false); load() }} />}
