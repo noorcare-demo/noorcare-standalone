@@ -347,7 +347,7 @@ function Confirmation({ booking, onNew }) {
         </div>
 
         <p className="mt-4 text-[12.5px] text-[#15302b]/50 leading-relaxed">
-          الحجز مسجّل في تقويم الاستقبال. للاستفسار اتصل على <span dir="ltr">+20 3 555 0100</span>.
+          الحجز مسجّل في تقويم الاستقبال. للاستفسار اتصل على <span dir="ltr">+966 11 555 0100</span>.
         </p>
 
         <div className="mt-6 flex flex-col sm:flex-row gap-2.5">

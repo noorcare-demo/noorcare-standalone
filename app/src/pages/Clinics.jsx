@@ -3,7 +3,7 @@ import { ArrowLeft, CalendarCheck, ShieldCheck, Clock } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import { SPECIALTIES, egyptian, CLINIC } from '../data/clinic'
 
-const INSURERS = ['مصر للتأمين', 'أليانز', 'ميت لايف', 'أكسا', 'بوبا']
+const INSURERS = ['التعاونية', 'بوبا العربية', 'ميدغلف', 'ملاذ', 'الراجحي تكافل']
 
 export default function Clinics() {
   return (

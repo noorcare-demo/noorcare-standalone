@@ -1,0 +1,82 @@
+[
+ {
+  "id": "seed-1",
+  "at": "2026-11-29T08:12:00+00:00",
+  "user": "admin",
+  "name": "ماجد الرشيدي",
+  "action": "إضافة",
+  "collection": "expenses",
+  "rowId": "EXP-1005",
+  "detail": ""
+ },
+ {
+  "id": "seed-2",
+  "at": "2026-11-29T09:40:00+00:00",
+  "user": "reception",
+  "name": "عبدالله الشهراني",
+  "action": "إضافة (من الموقع)",
+  "collection": "bookings",
+  "rowId": "BK-0008",
+  "detail": ""
+ },
+ {
+  "id": "seed-3",
+  "at": "2026-11-29T10:05:00+00:00",
+  "user": "doctor",
+  "name": "د. محمد العتيبي",
+  "action": "إجراء: order-advance",
+  "collection": "",
+  "rowId": "",
+  "detail": ""
+ },
+ {
+  "id": "seed-4",
+  "at": "2026-11-29T11:20:00+00:00",
+  "user": "reception",
+  "name": "عبدالله الشهراني",
+  "action": "تعديل",
+  "collection": "invoices",
+  "rowId": "INV-1639",
+  "detail": ""
+ },
+ {
+  "id": "seed-5",
+  "at": "2026-11-29T12:15:00+00:00",
+  "user": "accountant",
+  "name": "كوثر السبيعي",
+  "action": "إجراء: po-bill",
+  "collection": "",
+  "rowId": "",
+  "detail": ""
+ },
+ {
+  "id": "seed-6",
+  "at": "2026-11-30T08:30:00+00:00",
+  "user": "admin",
+  "name": "ماجد الرشيدي",
+  "action": "إضافة",
+  "collection": "users",
+  "rowId": "employee",
+  "detail": ""
+ },
+ {
+  "id": "seed-7",
+  "at": "2026-11-30T09:10:00+00:00",
+  "user": "admin",
+  "name": "ماجد الرشيدي",
+  "action": "إجراء: payroll-run",
+  "collection": "",
+  "rowId": "",
+  "detail": ""
+ },
+ {
+  "id": "seed-8",
+  "at": "2026-11-30T10:45:00+00:00",
+  "user": "reception",
+  "name": "عبدالله الشهراني",
+  "action": "إضافة (من الموقع)",
+  "collection": "bookings",
+  "rowId": "BK-0003",
+  "detail": ""
+ }
+]

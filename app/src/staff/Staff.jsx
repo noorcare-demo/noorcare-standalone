@@ -4,6 +4,7 @@ import {
   CalendarDays, Stethoscope, FlaskConical, Receipt, Pill, Users, Wallet,
   CalendarOff, UserRound, Inbox, BarChart3, LogOut, Home, Loader2, Lock, Calculator,
   ShoppingCart, Boxes, Percent, UserCog, Settings as SettingsIcon, Clock3, IdCard,
+  Gauge, ShieldCheck, ListOrdered, ScrollText,
 } from 'lucide-react'
 import { auth, db } from '../lib/api'
 import { applySettings, moduleOn } from '../lib/settings'
@@ -27,12 +28,18 @@ import UsersTab from './tabs/Users'
 import SettingsTab from './tabs/Settings'
 import AttendanceTab from './tabs/Attendance'
 import MyHRTab from './tabs/MyHR'
+import KpisTab from './tabs/Kpis'
+import ClaimsTab from './tabs/Claims'
+import QueueTab from './tabs/Queue'
+import AuditTab from './tabs/Audit'
 
 const TABS = [
   { id: 'appointments', label: 'المواعيد', icon: CalendarDays, roles: ['admin', 'reception', 'doctor'], C: AppointmentsTab },
+  { id: 'queue', label: 'الجدولة والدور', icon: ListOrdered, roles: ['admin', 'reception', 'doctor'], C: QueueTab },
   { id: 'visits', label: 'الزيارات', icon: Stethoscope, roles: ['admin', 'reception', 'doctor'], C: VisitsTab },
   { id: 'orders', label: 'التحاليل والأشعة', icon: FlaskConical, roles: ['admin', 'doctor'], C: OrdersTab },
   { id: 'invoices', label: 'الفواتير', icon: Receipt, roles: ['admin', 'reception'], C: InvoicesTab },
+  { id: 'claims', label: 'التأمين والمطالبات', icon: ShieldCheck, roles: ['admin', 'reception', 'accountant'], C: ClaimsTab },
   { id: 'accounting', label: 'المحاسبة', icon: Calculator, roles: ['admin', 'accountant'], C: AccountingTab },
   { id: 'commissions', label: 'عمولات الأطباء', icon: Percent, roles: ['admin'], C: CommissionsTab },
   { id: 'pharmacy', label: 'الصيدلية', icon: Pill, roles: ['admin'], C: PharmacyTab },
@@ -45,8 +52,10 @@ const TABS = [
   { id: 'leaves', label: 'الإجازات والتذاكر', icon: CalendarOff, roles: ['admin'], C: LeavesTab },
   { id: 'messages', label: 'الرسائل', icon: Inbox, roles: ['admin', 'reception'], C: MessagesTab },
   { id: 'reports', label: 'التقارير', icon: BarChart3, roles: ['admin'], C: ReportsTab },
+  { id: 'kpis', label: 'لوحة المؤشرات', icon: Gauge, roles: ['admin', 'accountant'], C: KpisTab },
   { id: 'myhr', label: 'ملفي الوظيفي', icon: IdCard, roles: ['admin', 'doctor', 'reception', 'accountant', 'employee'], C: MyHRTab },
   { id: 'users', label: 'المستخدمون', icon: UserCog, roles: ['admin'], C: UsersTab },
+  { id: 'audit', label: 'سجل التدقيق', icon: ScrollText, roles: ['admin'], C: AuditTab },
   { id: 'settings', label: 'الإعدادات', icon: SettingsIcon, roles: ['admin'], C: SettingsTab },
 ]
 

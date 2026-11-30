@@ -8,6 +8,7 @@ import Radiology from './pages/Radiology'
 import About from './pages/About'
 import Contact from './pages/Contact'
 import Book from './pages/Book'
+import Portal from './pages/Portal'
 import Staff from './pages/Staff'
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/book" element={<Book />} />
+          <Route path="/portal" element={<Portal />} />
         </Route>
         <Route path="/staff" element={<Staff />} />
         <Route path="*" element={<Navigate to="/" replace />} />

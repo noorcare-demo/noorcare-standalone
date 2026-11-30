@@ -29,6 +29,10 @@ export default function AppointmentsTab({ user }) {
     await db.update('bookings', ref, { status })
     load()
   }
+  async function markReminder(ref) {
+    await db.update('bookings', ref, { reminder: 'تم الإرسال' })
+    load()
+  }
 
   return (
     <div className="space-y-4">
@@ -81,10 +85,12 @@ export default function AppointmentsTab({ user }) {
                   </div>
                   <a href={`tel:${b.phone}`} className="p-2 rounded-lg bg-primary/6 text-primary hover:bg-primary/12" title={b.phone}><Phone size={14} /></a>
                   <Badge>{b.status}</Badge>
+                  {b.reminder && <span title="حالة تذكير الموعد (واتساب/SMS — حالة فقط)" className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${b.reminder === 'تم الإرسال' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>تذكير: {b.reminder}</span>}
                   {user.role !== 'doctor' && (
                     <div className="flex gap-1">
                       {b.status === 'مؤكد' && <Btn size="sm" variant="success" onClick={() => setStatus(b.ref, 'وصل')}>وصل</Btn>}
                       {b.status !== 'ملغي' && b.status !== 'وصل' && <Btn size="sm" variant="danger" onClick={() => setStatus(b.ref, 'ملغي')}>إلغاء</Btn>}
+                      {b.reminder === 'مجدول' && <Btn size="sm" variant="ghost" onClick={() => markReminder(b.ref)}>سُجل الإرسال</Btn>}
                     </div>
                   )}
                 </div>

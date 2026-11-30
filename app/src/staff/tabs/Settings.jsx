@@ -5,6 +5,11 @@ import { applySettings } from '../../lib/settings'
 import { Card, Btn, Field, Input, Select, Spinner } from '../ui'
 
 const MODULE_LABELS = {
+  queue: 'الجدولة ودور الانتظار',
+  claims: 'التأمين والمطالبات',
+  kpis: 'لوحة المؤشرات',
+  audit: 'سجل التدقيق',
+
   orders: 'التحاليل والأشعة', invoices: 'الفواتير', pharmacy: 'الصيدلية', purchases: 'المشتريات',
   inventory: 'المخزون', accounting: 'المحاسبة', payroll: 'المرتبات', leaves: 'الإجازات والتذاكر',
   employees: 'الموظفون', messages: 'الرسائل', reports: 'التقارير', commissions: 'عمولات الأطباء',

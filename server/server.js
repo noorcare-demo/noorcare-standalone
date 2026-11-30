@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '0.0.0.0'
 const COLLECTIONS = ['patients', 'visits', 'orders', 'pharmacy', 'payroll', 'leaves',
   'employees', 'insurers', 'messages', 'bookings', 'invoices', 'accounts', 'journal', 'expenses',
   'suppliers', 'purchases', 'locations', 'moves',
-  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts']
+  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts', 'claims', 'audit', 'docschedule']
 
 let db = null
 
@@ -43,6 +43,10 @@ function loadDb() {
   }
   if (!db.users) db.users = seedUsers()
   if (!db.sessions) db.sessions = {}
+  if (!db.portalSessions) db.portalSessions = {}
+  if (!db.audit) db.audit = []
+  if (!db.claims) db.claims = []
+  if (!db.docschedule) db.docschedule = []
   if (!db.users.some((u) => u.username === 'accountant')) {
     db.users.push(seedUsers().find((u) => u.username === 'accountant'))
   }
@@ -72,11 +76,11 @@ function seedUsers() {
     return { username, salt, hash, role, name, empId: empId || null, active: true }
   }
   return [
-    mk('admin', process.env.ADMIN_PASSWORD || 'admin123', 'admin', 'محمود عبد الرحمن', 'EMP-012'),
-    mk('doctor', process.env.DOCTOR_PASSWORD || 'doctor123', 'doctor', 'د. محمد رأفت', 'EMP-001'),
-    mk('reception', process.env.RECEPTION_PASSWORD || 'reception123', 'reception', 'رامي جورج', 'EMP-018'),
-    mk('accountant', process.env.ACCOUNTANT_PASSWORD || 'accountant123', 'accountant', 'كوثر علي', 'EMP-019'),
-    mk('employee', process.env.EMPLOYEE_PASSWORD || 'employee123', 'employee', 'مروة إبراهيم', 'EMP-014'),
+    mk('admin', process.env.ADMIN_PASSWORD || 'admin123', 'admin', 'ماجد الرشيدي', 'EMP-012'),
+    mk('doctor', process.env.DOCTOR_PASSWORD || 'doctor123', 'doctor', 'د. محمد العتيبي', 'EMP-001'),
+    mk('reception', process.env.RECEPTION_PASSWORD || 'reception123', 'reception', 'عبدالله الشهراني', 'EMP-018'),
+    mk('accountant', process.env.ACCOUNTANT_PASSWORD || 'accountant123', 'accountant', 'كوثر السبيعي', 'EMP-019'),
+    mk('employee', process.env.EMPLOYEE_PASSWORD || 'employee123', 'employee', 'مروة الأنصاري', 'EMP-014'),
   ]
 }
 
@@ -116,6 +120,7 @@ const ID_RULES = {
   suppliers: ['supId', 'SUP-', 3], purchases: ['poId', 'PO-', 4],
   locations: ['locId', 'LOC-', 2], moves: ['mvId', 'MV-', 5],
   tickets: ['ticketId', 'TK-', 3], attendance: ['id', 'AT-', 5], shifts: ['shiftId', 'SH-', 2],
+  claims: ['claimId', 'CLM-', 3], docschedule: ['id', 'DS-', 2],
 }
 
 function assignId(collection, row) {
@@ -145,17 +150,17 @@ const ACL = {
   reception: {
     patients: 'rw', bookings: 'rw', visits: 'rw', invoices: 'rw',
     messages: 'r', orders: 'r', insurers: 'r', pharmacy: 'r', employees: 'r',
-    moves: 'r', locations: 'r', settings: 'r',
+    moves: 'r', locations: 'r', settings: 'r', claims: 'rw', docschedule: 'r',
   },
   doctor: {
     visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r',
-    insurers: 'r', pharmacy: 'r', settings: 'r',
+    insurers: 'r', pharmacy: 'r', settings: 'r', claims: 'r', docschedule: 'r',
   },
   accountant: {
     accounts: 'r', journal: 'r', expenses: 'rw', invoices: 'r', payroll: 'r',
     employees: 'r', patients: 'r', visits: 'r', orders: 'r', insurers: 'r',
     purchases: 'rw', suppliers: 'rw', moves: 'r', locations: 'r', pharmacy: 'r',
-    settings: 'r',
+    settings: 'r', claims: 'rw', docschedule: 'r',
   },
   employee: {
     settings: 'r', employees: 'r', leaves: 'rw', tickets: 'rw',
@@ -235,6 +240,17 @@ function matches(row, filters) {
   return true
 }
 
+// -------------------------------------------------------------- audit log
+function audit(user, action, collection, id, detail) {
+  if (!db.audit) db.audit = []
+  db.audit.push({
+    id: crypto.randomUUID(), at: new Date().toISOString(),
+    user: user ? user.username : 'زائر', name: user ? user.name : '',
+    action, collection: collection || '', rowId: id ? String(id) : '', detail: detail || '',
+  })
+  if (db.audit.length > 1000) db.audit.splice(0, db.audit.length - 1000)
+}
+
 // --------------------------------------------------------------- accounting
 // شجرة الحسابات — كل حركة مالية في أي قسم تولّد قيد يومية مزدوج هنا.
 const CHART = [
@@ -276,7 +292,7 @@ const PAYROLL_PROFILES = {
 
 const DEFAULT_SETTINGS = {
   id: 'main', clinicName: 'مجمع النور الطبي', tagline: 'رعاية متكاملة تحت سقف واحد',
-  phone: '+20 3 555 0100', email: 'info@clinic-demo.example', address: 'الإسكندرية، مصر (بيانات تجريبية)',
+  phone: '+966 11 555 0100', email: 'info@clinic-demo.example', address: 'الرياض، السعودية (بيانات تجريبية)',
   currency: 'ر.س', vatRate: 15, country: 'SA',
   modules: {
     orders: true, invoices: true, pharmacy: true, purchases: true, inventory: true,
@@ -298,15 +314,15 @@ function vatRate() { return vatPct() / 100 }
 function payrollProfile() { return PAYROLL_PROFILES[getSettings().country] || PAYROLL_PROFILES.SA }
 
 const DEFAULT_COMMISSIONS = [
-  { doctor: 'د. محمد رأفت', cashPct: 35, insPct: 25, procPct: 40 },
-  { doctor: 'د. هالة عبد الحميد', cashPct: 35, insPct: 25, procPct: 40 },
-  { doctor: 'د. سامح فؤاد', cashPct: 30, insPct: 22, procPct: 35 },
-  { doctor: 'د. نيرمين صلاح', cashPct: 35, insPct: 25, procPct: 40 },
-  { doctor: 'د. طارق منصور', cashPct: 35, insPct: 25, procPct: 40 },
-  { doctor: 'د. ياسمين كمال', cashPct: 30, insPct: 22, procPct: 35 },
-  { doctor: 'د. أحمد عادل', cashPct: 30, insPct: 20, procPct: 35 },
-  { doctor: 'د. مروة إبراهيم', cashPct: 30, insPct: 22, procPct: 35 },
-  { doctor: 'د. خالد سعيد', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. محمد العتيبي', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. هالة القحطاني', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. سعود الدوسري', cashPct: 30, insPct: 22, procPct: 35 },
+  { doctor: 'د. نورة الشمري', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. طارق الحربي', cashPct: 35, insPct: 25, procPct: 40 },
+  { doctor: 'د. ياسمين الغامدي', cashPct: 30, insPct: 22, procPct: 35 },
+  { doctor: 'د. أحمد المطيري', cashPct: 30, insPct: 20, procPct: 35 },
+  { doctor: 'د. مروة الزهراني', cashPct: 30, insPct: 22, procPct: 35 },
+  { doctor: 'د. خالد العنزي', cashPct: 35, insPct: 25, procPct: 40 },
 ]
 
 const DEPT_ACCOUNT = { clinics: '4010', lab: '4020', rad: '4030', pharmacy: '4040' }
@@ -458,6 +474,8 @@ function runAction(name, body, user) {
       ? body.status
       : ORDER_FLOW[Math.min(i + 1, ORDER_FLOW.length - 1)]
     if (body.result !== undefined) o.result = body.result
+    if (body.attachmentName !== undefined) o.attachmentName = body.attachmentName
+    if (body.attachmentData !== undefined) o.attachmentData = body.attachmentData
     o.updatedAt = new Date().toISOString()
     saveDb()
     return [200, o]
@@ -652,6 +670,73 @@ function runAction(name, body, user) {
 }
 
 // ------------------------------------------------------------------ router
+// ---------------------------------------------------------- patient portal
+const digits = (x) => String(x || '').replace(/\D/g, '').replace(/^0+/, '')
+
+function getPortalPatient(req) {
+  const cookie = req.headers.cookie || ''
+  const m = cookie.match(/(?:^|;\s*)nc_portal=([a-f0-9]+)/)
+  if (!m) return null
+  const s = (db.portalSessions || {})[m[1]]
+  if (!s || s.expires < Date.now()) return null
+  return db.patients.find((p) => p.mrn === s.mrn) || null
+}
+
+// queue numbers for one doctor on one date: visits sorted by arrival time
+function queueState(doctor, date) {
+  const rows = db.visits
+    .filter((v) => v.doctor === doctor && v.date === date)
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+  const serving = rows.find((v) => v.stage === 'جاري')
+  const done = rows.filter((v) => v.stage === 'تم')
+  return {
+    rows,
+    servingNo: serving ? rows.indexOf(serving) + 1 : (done.length ? rows.indexOf(done[done.length - 1]) + 1 : 0),
+  }
+}
+
+function portalPayload(patient) {
+  const phone = digits(patient.phone)
+  const appointments = db.bookings
+    .filter((b) => digits(b.phone) === phone || b.name === patient.name)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const visits = db.visits
+    .filter((v) => v.mrn === patient.mrn)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const orders = db.orders
+    .filter((o) => o.mrn === patient.mrn)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const invoices = db.invoices
+    .filter((i) => i.mrn === patient.mrn)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const totals = {
+    count: invoices.length,
+    total: invoices.reduce((s, i) => s + (Number(i.total) || 0), 0),
+    paid: invoices.filter((i) => i.status === 'مدفوعة').reduce((s, i) => s + (Number(i.total) || 0), 0),
+    outstanding: invoices.filter((i) => i.status !== 'مدفوعة').reduce((s, i) => s + (Number(i.total) || 0), 0),
+  }
+  // live queue: this patient's active visit (not done), newest first
+  let queue = null
+  const active = visits.find((v) => v.stage !== 'تم')
+  if (active) {
+    const { rows, servingNo } = queueState(active.doctor, active.date)
+    const idx = rows.findIndex((v) => v.visitId === active.visitId)
+    queue = {
+      doctor: active.doctor, specialty: active.specialty, date: active.date,
+      number: idx + 1, serving: servingNo,
+      ahead: rows.slice(0, idx).filter((v) => v.stage !== 'تم').length,
+      stage: active.stage,
+    }
+  } else {
+    const upcoming = appointments.find((b) => b.status === 'مؤكد' && b.doctor)
+    if (upcoming) queue = { pending: true, doctor: upcoming.doctor, specialty: upcoming.clinic, date: upcoming.date, time: upcoming.time }
+  }
+  return {
+    profile: { name: patient.name, mrn: patient.mrn, phone: patient.phone, age: patient.age, gender: patient.gender, insurer: patient.insurer },
+    queue, appointments, visits, orders, invoices, totals,
+  }
+}
+
 async function handleApi(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean) // ['api', ...]
   const user = getSessionUser(req)
@@ -688,15 +773,45 @@ async function handleApi(req, res, url) {
     return send(res, user ? 200 : 401, user ? { user: publicUser(user) } : { error: 'غير مسجل' })
   }
 
+  // patient portal (public auth by booking ref + mobile)
+  if (url.pathname === '/api/portal/login' && req.method === 'POST') {
+    const body = await readBody(req)
+    const ref = String(body.ref || '').trim().toUpperCase()
+    const phone = digits(body.phone)
+    const booking = db.bookings.find((b) => String(b.ref).toUpperCase() === ref && digits(b.phone) === phone)
+    if (!booking) return send(res, 401, { error: 'رقم الحجز أو رقم الجوال غير صحيح' })
+    const patient = db.patients.find((x) => digits(x.phone) === phone) || db.patients.find((x) => x.name === booking.name)
+    if (!patient) return send(res, 404, { error: 'لا يوجد ملف مريض مرتبط بهذا الحجز — راجع الاستقبال' })
+    const token = newToken()
+    db.portalSessions[token] = { mrn: patient.mrn, expires: Date.now() + 12 * 36e5 }
+    saveDb()
+    return send(res, 200, { name: patient.name }, {
+      'Set-Cookie': `nc_portal=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${12 * 3600}`,
+    })
+  }
+  if (url.pathname === '/api/portal/logout' && req.method === 'POST') {
+    const cookie = req.headers.cookie || ''
+    const m = cookie.match(/(?:^|;\s*)nc_portal=([a-f0-9]+)/)
+    if (m) { delete db.portalSessions[m[1]]; saveDb() }
+    return send(res, 200, { ok: true }, { 'Set-Cookie': 'nc_portal=; Path=/; HttpOnly; Max-Age=0' })
+  }
+  if (url.pathname === '/api/portal/me' && req.method === 'GET') {
+    const patient = getPortalPatient(req)
+    if (!patient) return send(res, 401, { error: 'سجل الدخول أولاً' })
+    return send(res, 200, portalPayload(patient))
+  }
+
   // public writes (booking + contact forms)
   if (req.method === 'POST' && (url.pathname === '/api/c/bookings' || url.pathname === '/api/c/messages')) {
     const body = await readBody(req)
     const collection = parts[2]
     const row = { ...body, createdAt: new Date().toISOString() }
     if (collection === 'bookings' && !row.status) row.status = 'مؤكد'
+    if (collection === 'bookings' && !row.reminder) row.reminder = 'مجدول'
     if (collection === 'messages') row.read = false
     assignId(collection, row)
     db[collection].push(row)
+    audit(user, 'إضافة (من الموقع)', collection, rowId(collection, row))
     saveDb()
     return send(res, 200, row)
   }
@@ -707,6 +822,7 @@ async function handleApi(req, res, url) {
     if (!user) return send(res, 401, { error: 'سجل الدخول أولاً' })
     if (!(ACTION_ROLES[name] || []).includes(user.role)) return send(res, 403, { error: 'غير مصرح' })
     const [status, out] = runAction(name, await readBody(req), user)
+    if (status < 300) audit(user, `إجراء: ${name}`, '', '', JSON.stringify(out && out.id ? { id: out.id } : {}))
     return send(res, status, out)
   }
 
@@ -791,6 +907,7 @@ async function handleApi(req, res, url) {
       db[collection].push(row)
       if (collection === 'invoices') journalInvoice(row)
       if (collection === 'expenses') journalExpense(row)
+      audit(user, 'إضافة', collection, rowId(collection, row))
       saveDb()
       return send(res, 200, row)
     }
@@ -826,6 +943,7 @@ async function handleApi(req, res, url) {
       const wasPaid = collection === 'invoices' && row.status === 'مدفوعة'
       Object.assign(row, await readBody(req), { updatedAt: new Date().toISOString() })
       if (collection === 'invoices' && !wasPaid && row.status === 'مدفوعة') journalPayment(row)
+      audit(user, 'تعديل', collection, rowId(collection, row))
       saveDb()
       return send(res, 200, row)
     }
@@ -836,6 +954,7 @@ async function handleApi(req, res, url) {
       const i = db[collection].findIndex((r) => String(rowId(collection, r)) === id)
       if (i < 0) return send(res, 404, { error: 'غير موجود' })
       db[collection].splice(i, 1)
+      audit(user, 'حذف', collection, id)
       saveDb()
       return send(res, 200, { ok: true })
     }

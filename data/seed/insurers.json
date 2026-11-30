@@ -1,41 +1,41 @@
 [
  {
-  "code": "INS-MISR",
-  "name": "مصر للتأمين",
+  "code": "INS-TAW",
+  "name": "التعاونية",
   "status": "سارية",
-  "contact": "02 2345 1100",
+  "contact": "011 2345 1100",
   "coverage": "80%",
   "createdAt": "2026-11-29T11:39:24.045762+00:00"
  },
  {
-  "code": "INS-ALLIANZ",
-  "name": "أليانز",
+  "code": "INS-BUPA",
+  "name": "بوبا العربية",
   "status": "سارية",
-  "contact": "02 2345 2200",
+  "contact": "011 2345 2200",
   "coverage": "90%",
   "createdAt": "2026-11-29T11:39:24.045762+00:00"
  },
  {
-  "code": "INS-METLIFE",
-  "name": "ميت لايف",
+  "code": "INS-MEDGULF",
+  "name": "ميدغلف",
   "status": "سارية",
-  "contact": "02 2345 3300",
+  "contact": "011 2345 3300",
   "coverage": "75%",
   "createdAt": "2026-11-29T11:39:24.045762+00:00"
  },
  {
-  "code": "INS-BUPA",
-  "name": "بوبا",
+  "code": "INS-RAJHI",
+  "name": "الراجحي تكافل",
   "status": "سارية",
-  "contact": "02 2345 5500",
+  "contact": "011 2345 5500",
   "coverage": "95%",
   "createdAt": "2026-11-29T11:39:24.045762+00:00"
  },
  {
-  "code": "INS-AXA",
-  "name": "أكسا",
+  "code": "INS-MALATH",
+  "name": "ملاذ",
   "status": "سارية",
-  "contact": "02 2345 4400",
+  "contact": "011 2345 4400",
   "coverage": "85%",
   "createdAt": "2026-11-29T11:39:24.045762+00:00"
  }

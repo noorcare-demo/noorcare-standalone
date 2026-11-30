@@ -11,7 +11,7 @@ export default function Home() {
           <div className="rise">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/8 text-primary text-xs font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
-              {CLINIC.name} · الإسكندرية
+              {CLINIC.name} · الرياض
             </span>
             <h1 className="mt-5 font-display font-bold text-[2rem] leading-[1.25] sm:text-5xl lg:text-[3.4rem] lg:leading-[1.2] text-primary">
               {CLINIC.name}

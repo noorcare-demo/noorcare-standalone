@@ -2,7 +2,7 @@
  {
   "id": "AT-00001",
   "empId": "EMP-018",
-  "name": "رامي جورج",
+  "name": "عبدالله الشهراني",
   "month": "2026-11",
   "lateCount": 3,
   "lateMinutes": 51,
@@ -22,7 +22,7 @@
  {
   "id": "AT-00003",
   "empId": "EMP-012",
-  "name": "محمود عبد الرحمن",
+  "name": "ماجد الرشيدي",
   "month": "2026-11",
   "lateCount": 0,
   "lateMinutes": 0,
@@ -32,7 +32,7 @@
  {
   "id": "AT-00004",
   "empId": "EMP-007",
-  "name": "د. خالد سعيد",
+  "name": "د. خالد العنزي",
   "month": "2026-11",
   "lateCount": 3,
   "lateMinutes": 63,
@@ -42,7 +42,7 @@
  {
   "id": "AT-00005",
   "empId": "EMP-019",
-  "name": "كوثر علي",
+  "name": "كوثر السبيعي",
   "month": "2026-11",
   "lateCount": 5,
   "lateMinutes": 35,
@@ -52,7 +52,7 @@
  {
   "id": "AT-00006",
   "empId": "EMP-004",
-  "name": "د. سامح فؤاد",
+  "name": "د. سعود الدوسري",
   "month": "2026-11",
   "lateCount": 4,
   "lateMinutes": 44,
@@ -62,7 +62,7 @@
  {
   "id": "AT-00007",
   "empId": "EMP-014",
-  "name": "مروة إبراهيم",
+  "name": "مروة الأنصاري",
   "month": "2026-11",
   "lateCount": 1,
   "lateMinutes": 16,
@@ -72,7 +72,7 @@
  {
   "id": "AT-00008",
   "empId": "EMP-008",
-  "name": "د. أحمد عادل",
+  "name": "د. أحمد المطيري",
   "month": "2026-11",
   "lateCount": 1,
   "lateMinutes": 9,
@@ -122,7 +122,7 @@
  {
   "id": "AT-00013",
   "empId": "EMP-001",
-  "name": "د. محمد رأفت",
+  "name": "د. محمد العتيبي",
   "month": "2026-11",
   "lateCount": 2,
   "lateMinutes": 44,
@@ -132,7 +132,7 @@
  {
   "id": "AT-00014",
   "empId": "EMP-003",
-  "name": "د. طارق منصور",
+  "name": "د. طارق الحربي",
   "month": "2026-11",
   "lateCount": 5,
   "lateMinutes": 55,
@@ -162,7 +162,7 @@
  {
   "id": "AT-00017",
   "empId": "EMP-009",
-  "name": "د. مروة إبراهيم",
+  "name": "د. مروة الزهراني",
   "month": "2026-11",
   "lateCount": 4,
   "lateMinutes": 96,
@@ -202,7 +202,7 @@
  {
   "id": "AT-00021",
   "empId": "EMP-002",
-  "name": "د. هالة عبد الحميد",
+  "name": "د. هالة القحطاني",
   "month": "2026-11",
   "lateCount": 3,
   "lateMinutes": 21,
@@ -252,7 +252,7 @@
  {
   "id": "AT-00026",
   "empId": "EMP-005",
-  "name": "د. نيرمين صلاح",
+  "name": "د. نورة الشمري",
   "month": "2026-11",
   "lateCount": 4,
   "lateMinutes": 52,
@@ -302,7 +302,7 @@
  {
   "id": "AT-00031",
   "empId": "EMP-006",
-  "name": "د. ياسمين كمال",
+  "name": "د. ياسمين الغامدي",
   "month": "2026-11",
   "lateCount": 1,
   "lateMinutes": 14,

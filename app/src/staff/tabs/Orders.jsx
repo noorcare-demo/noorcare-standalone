@@ -11,6 +11,7 @@ export default function OrdersTab() {
   const [filter, setFilter] = useState('الكل')
   const [editResult, setEditResult] = useState(null)
   const [resultText, setResultText] = useState('')
+  const [attach, setAttach] = useState(null)
 
   const load = () => db.list('orders').then((r) => setRows(r.sort((a, b) => b.orderNo.localeCompare(a.orderNo)))).catch(() => setRows([]))
   useEffect(() => { load() }, [])
@@ -24,7 +25,11 @@ export default function OrdersTab() {
   }
 
   async function saveResult() {
-    await db.action('order-advance', { orderNo: editResult.orderNo, status: editResult.status, result: resultText })
+    await db.action('order-advance', {
+      orderNo: editResult.orderNo, status: editResult.status, result: resultText,
+      ...(attach ? { attachmentName: attach.name, attachmentData: attach.data } : {}),
+    })
+    setAttach(null)
     setEditResult(null)
     load()
   }
@@ -60,7 +65,8 @@ export default function OrdersTab() {
                 </div>
                 <Badge>{o.status}</Badge>
                 <div className="flex gap-1.5">
-                  <Btn size="sm" variant="ghost" onClick={() => { setEditResult(o); setResultText(o.result || '') }}>النتيجة</Btn>
+                  <Btn size="sm" variant="ghost" onClick={() => { setEditResult(o); setResultText(o.result || ''); setAttach(null) }}>النتيجة</Btn>
+                  {o.attachmentData && <a href={o.attachmentData} target="_blank" rel="noreferrer" className="px-2 py-1.5 rounded-lg bg-secondary/15 text-secondary text-[11px] font-bold hover:bg-secondary/25">المرفق</a>}
                   {o.status !== 'تم التسليم للمريض' && <Btn size="sm" onClick={() => advance(o)}>{NEXT[o.status] || 'التالي'}</Btn>}
                 </div>
               </div>
@@ -75,6 +81,18 @@ export default function OrdersTab() {
           <div className="bg-[rgb(var(--color-bg))] rounded-2xl shadow-2xl w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display font-bold text-primary mb-3">نتيجة {editResult.orderNo} — {editResult.test}</h3>
             <Field label="النتيجة"><Textarea rows={4} value={resultText} onChange={(e) => setResultText(e.target.value)} placeholder="مثال: النتيجة في المعدل الطبيعي" /></Field>
+            <Field label="مرفق النتيجة (PDF أو صورة — اختياري)">
+              <input type="file" accept="application/pdf,image/*" className="text-xs"
+                onChange={(e) => {
+                  const f = e.target.files && e.target.files[0]
+                  if (!f) return setAttach(null)
+                  if (f.size > 800 * 1024) { alert('الملف أكبر من 800KB'); e.target.value = ''; return }
+                  const r = new FileReader()
+                  r.onload = () => setAttach({ name: f.name, data: r.result })
+                  r.readAsDataURL(f)
+                }} />
+              {attach && <div className='text-[11px] text-emerald-700 font-bold mt-1'>مرفق جاهز: {attach.name}</div>}
+            </Field>
             <div className="flex gap-2 mt-3">
               <Btn onClick={saveResult} className="flex-1">حفظ النتيجة</Btn>
               <Btn variant="ghost" onClick={() => setEditResult(null)}>إلغاء</Btn>
