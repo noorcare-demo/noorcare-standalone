@@ -4,6 +4,7 @@ import { db } from '../../lib/api'
 import { SPECIALTIES, LAB_TESTS, RADIOLOGY_TESTS, CLINIC, egyptian } from '../../data/clinic'
 import BodyMap, { BODY_PARTS } from '../BodyMap'
 import { clinic } from '../../lib/clinic'
+import PatientPicker, { INSURER_OPTIONS } from '../PatientPicker'
 import { Card, Btn, Badge, Empty, Modal, Field, Input, Select, Textarea, money } from '../ui'
 
 const STAGES = ['جديد', 'جاري', 'تم']
@@ -76,7 +77,8 @@ export default function VisitsTab({ user }) {
 
 function NewVisit({ onClose, onSaved }) {
   const [patients, setPatients] = useState([])
-  const [form, setForm] = useState({ mrn: '', specialty: SPECIALTIES[0].name, date: new Date().toISOString().slice(0, 10), payment: 'نقدي', insurer: '' })
+  const [picked, setPicked] = useState(null)
+  const [form, setForm] = useState({ mrn: '', specialty: SPECIALTIES[0].name, date: new Date().toISOString().slice(0, 10), payment: 'نقدي', insurer: 'التعاونية' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -85,10 +87,10 @@ function NewVisit({ onClose, onSaved }) {
 
   async function save() {
     setError('')
-    if (!form.mrn) { setError('اختر المريض'); return }
+    const p = picked || patients.find((x) => x.mrn === form.mrn)
+    if (!p) { setError('اختر مريضاً مسجلاً أو أضف مريضاً جديداً'); return }
     setBusy(true)
     try {
-      const p = patients.find((x) => x.mrn === form.mrn)
       const v = await db.insert('visits', {
         mrn: p.mrn, patientName: p.name, doctor: spec.doctor, specialty: spec.name,
         date: form.date, stage: 'جديد',
@@ -102,14 +104,9 @@ function NewVisit({ onClose, onSaved }) {
   }
 
   return (
-    <Modal title="زيارة جديدة" onClose={onClose}>
+    <Modal title="زيارة جديدة" onClose={onClose} wide>
       <div className="space-y-3">
-        <Field label="المريض" required>
-          <Select value={form.mrn} onChange={(e) => setForm({ ...form, mrn: e.target.value })}>
-            <option value="">— اختر المريض —</option>
-            {patients.map((p) => <option key={p.mrn} value={p.mrn}>{p.mrn} — {p.name}</option>)}
-          </Select>
-        </Field>
+        <PatientPicker value={form.mrn} onPick={(p) => { setPicked(p); setForm({ ...form, mrn: p ? p.mrn : '' }) }} />
         <Field label="العيادة">
           <Select value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })}>
             {SPECIALTIES.map((s) => <option key={s.id} value={s.name}>{s.name} — {s.doctor} ({egyptian(s.price)})</option>)}
@@ -126,7 +123,7 @@ function NewVisit({ onClose, onSaved }) {
         {form.payment === 'تأمين' && (
           <Field label="شركة التأمين">
             <Select value={form.insurer} onChange={(e) => setForm({ ...form, insurer: e.target.value })}>
-              <option>مصر للتأمين</option><option>أليانز</option><option>ميت لايف</option><option>أكسا</option><option>بوبا</option><option>أخرى</option>
+              {INSURER_OPTIONS.filter((i) => i !== 'نقدي').map((i) => <option key={i}>{i}</option>)}
             </Select>
           </Field>
         )}

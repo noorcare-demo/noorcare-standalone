@@ -8,6 +8,7 @@ import QRCode from 'qrcode'
 const INSURER_COVERAGE = { 'التعاونية': 80, 'بوبا العربية': 80, 'ميدغلف': 75, 'الراجحي تكافل': 80, 'ملاذ': 70 }
 const covFor = (ins) => INSURER_COVERAGE[ins] || 80
 import { clinic } from '../../lib/clinic'
+import PatientPicker from '../PatientPicker'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
 export default function InvoicesTab() {
@@ -156,12 +157,8 @@ function DirectInvoice({ onClose, onSaved }) {
     <Modal title="فاتورة بدون زيارة (خدمة مباشرة)" onClose={onClose} wide>
       <div className="space-y-3">
         <p className="text-xs text-primary/60">للخدمات اللي بتتباع من غير كشف: تحاليل أو أشعة أو أدوية أو خدمات مباشرة للمريض.</p>
+        <PatientPicker value={mrn} onPick={(p) => setMrn(p ? p.mrn : '')} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="المريض" required>
-            <Select value={mrn} onChange={(e) => setMrn(e.target.value)}>
-              {patients.map((p) => <option key={p.mrn} value={p.mrn}>{p.name} — {p.mrn}</option>)}
-            </Select>
-          </Field>
           <Field label="طريقة الدفع">
             <Select value={kind} onChange={(e) => setKind(e.target.value)}>
               <option>نقدي</option>
