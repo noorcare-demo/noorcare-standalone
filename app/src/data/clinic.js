@@ -8,6 +8,7 @@ export const HERO_IMAGE = '/assets/hero.webp'
 export const CLINIC = {
   brand: 'نور كير',
   name: 'مجمع النور الطبي',
+  vatNo: '300123456789003', // رقم ضريبي تجريبي للعرض فقط
   tagline: 'رعاية متكاملة تحت سقف واحد',
   phone: '+966 11 555 0100',
   phoneHref: '+966115550100',

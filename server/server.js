@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '0.0.0.0'
 const COLLECTIONS = ['patients', 'visits', 'orders', 'pharmacy', 'payroll', 'leaves',
   'employees', 'insurers', 'messages', 'bookings', 'invoices', 'accounts', 'journal', 'expenses',
   'suppliers', 'purchases', 'locations', 'moves',
-  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts', 'claims', 'audit', 'docschedule']
+  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts', 'claims', 'audit', 'docschedule', 'notifications']
 
 let db = null
 
@@ -116,6 +116,7 @@ const ID_RULES = {
   bookings: ['ref', 'BK-', 4], invoices: ['id', 'INV-', 4], leaves: ['leaveId', 'LV-', 3],
   payroll: ['payslipId', 'PS-', 3], employees: ['empId', 'EMP-', 3], pharmacy: ['sku', 'PH-', 3],
   messages: ['id', 'MSG-', 4], journal: ['id', 'JE-', 4], expenses: ['id', 'EXP-', 4],
+  notifications: ['id', 'NOT-', 4],
   accounts: ['code', 'A', 4],
   suppliers: ['supId', 'SUP-', 3], purchases: ['poId', 'PO-', 4],
   locations: ['locId', 'LOC-', 2], moves: ['mvId', 'MV-', 5],
@@ -150,17 +151,17 @@ const ACL = {
   reception: {
     patients: 'rw', bookings: 'rw', visits: 'rw', invoices: 'rw',
     messages: 'r', orders: 'r', insurers: 'r', pharmacy: 'r', employees: 'r',
-    moves: 'r', locations: 'r', settings: 'r', claims: 'rw', docschedule: 'r',
+    moves: 'r', locations: 'r', settings: 'r', claims: 'rw', docschedule: 'r', notifications: 'r',
   },
   doctor: {
     visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r',
-    insurers: 'r', pharmacy: 'r', settings: 'r', claims: 'r', docschedule: 'r',
+    insurers: 'r', pharmacy: 'r', settings: 'r', claims: 'r', docschedule: 'r', notifications: 'r',
   },
   accountant: {
     accounts: 'r', journal: 'r', expenses: 'rw', invoices: 'r', payroll: 'r',
     employees: 'r', patients: 'r', visits: 'r', orders: 'r', insurers: 'r',
     purchases: 'rw', suppliers: 'rw', moves: 'r', locations: 'r', pharmacy: 'r',
-    settings: 'r', claims: 'rw', docschedule: 'r',
+    settings: 'r', claims: 'rw', docschedule: 'r', notifications: 'r',
   },
   employee: {
     settings: 'r', employees: 'r', leaves: 'rw', tickets: 'rw',
@@ -184,6 +185,10 @@ const ACTION_ROLES = {
   'invoice-from-visit': ['admin', 'reception'],
   'invoice-direct': ['admin', 'reception'],
   'pay-invoice': ['admin', 'reception', 'accountant'],
+  'nphies-eligibility': ['admin', 'reception', 'accountant'],
+  'claim-submit-nphies': ['admin', 'reception', 'accountant'],
+  'claim-insurer-decision': ['admin', 'reception', 'accountant'],
+  'claim-remittance': ['admin', 'reception', 'accountant'],
   'po-send': ['admin', 'accountant'],
   'po-receive': ['admin', 'accountant'],
   'po-bill': ['admin', 'accountant'],
@@ -251,6 +256,57 @@ function audit(user, action, collection, id, detail) {
   })
   if (db.audit.length > 1000) db.audit.splice(0, db.audit.length - 1000)
 }
+
+// --------------------------------------------------------------- notifications
+// إشعارات المريض (محاكاة للعرض): تُسجل رسالة واتساب/بريد عند كل خطوة في رحلة المريض — لا تُرسل رسائل حقيقية
+function notify(mrn, channel, step, text, ref) {
+  if (!Array.isArray(db.notifications)) db.notifications = []
+  const p = db.patients.find((x) => x.mrn === mrn) || {}
+  const row = {
+    id: nextId(db.notifications, 'id', 'NOT-', 4),
+    mrn, patientName: p.name || '', phone: p.phone || '',
+    channel, step, text, ref: ref || '', simulated: true,
+    createdAt: new Date().toISOString(),
+  }
+  db.notifications.push(row)
+  if (db.notifications.length > 2000) db.notifications.splice(0, db.notifications.length - 2000)
+  return row
+}
+
+function notifyBooking(b) {
+  const p = db.patients.find((x) => digits(x.phone) === digits(b.phone)) || {}
+  notify(p.mrn || '', 'واتساب', 'تأكيد الحجز',
+    `مرحباً ${b.name}، تم تأكيد حجزك في مجمع النور الطبي — ${b.clinic || ''}${b.doctor ? ' مع ' + b.doctor : ''} يوم ${b.date} الساعة ${b.time}. رقم حجزك ${b.ref}.`, b.ref)
+}
+
+function notifyReminder(b) {
+  const p = db.patients.find((x) => digits(x.phone) === digits(b.phone)) || {}
+  notify(p.mrn || '', 'واتساب', 'تذكير بالموعد',
+    `تذكير: لديك موعد في مجمع النور الطبي يوم ${b.date} الساعة ${b.time} — ${b.clinic || ''}${b.doctor ? ' مع ' + b.doctor : ''}. رقم الحجز ${b.ref}. نرجو الحضور قبل الموعد بعشر دقائق.`, b.ref)
+}
+
+function notifyCheckin(v) {
+  notify(v.mrn, 'واتساب', 'تسجيل الوصول',
+    `مرحباً ${v.patientName}، تم تسجيل وصولك لعيادة ${v.specialty} (${v.doctor}). يمكنك متابعة دورك من بوابة المريض على موقعنا.`, v.visitId)
+}
+
+function notifyVisitDone(v) {
+  notify(v.mrn, 'بريد إلكتروني', 'انتهاء الزيارة',
+    `شكراً لزيارتك مجمع النور الطبي. انتهت زيارتك لعيادة ${v.specialty} مع ${v.doctor}.${v.followUp ? ' موعد المتابعة: ' + v.followUp + '.' : ''} نتمنى لك دوام الصحة.`, v.visitId)
+}
+
+function notifyResults(o) {
+  notify(o.mrn, 'واتساب', 'النتائج جاهزة',
+    `${o.patientName} عزيزنا، نتائج ${o.type === 'معمل' ? 'التحاليل' : 'الأشعة'} (${o.test}${o.bodyPart ? ' — ' + o.bodyPart : ''}) جاهزة الآن. اطلع عليها من بوابة المريض أو استلمها من الاستقبال.`, o.orderNo)
+}
+
+function notifyPayment(inv) {
+  notify(inv.mrn, 'بريد إلكتروني', 'تأكيد الدفع',
+    `تم استلام دفعتك بقيمة ${Number(inv.collected != null ? inv.collected : inv.total).toLocaleString('en')} ر.س ${inv.payMethod === 'بنكي' ? `بالبطاقة البنكية (${inv.cardBrand || ''} ****${inv.cardLast4 || ''})` : 'نقداً'} عن فاتورة ${inv.id}${inv.insurerShare ? ` (يغطي ${inv.insurer} الباقي: ${Number(inv.insurerShare).toLocaleString('en')} ر.س)` : ''}. شكراً لثقتك — مجمع النور الطبي.`, inv.id)
+}
+
+const INSURER_COVERAGE = { 'التعاونية': 80, 'بوبا العربية': 80, 'ميدغلف': 75, 'الراجحي تكافل': 80, 'ملاذ': 70 }
+function coverageFor(ins) { return INSURER_COVERAGE[ins] || 80 }
 
 // --------------------------------------------------------------- accounting
 // شجرة الحسابات — كل حركة مالية في أي قسم تولّد قيد يومية مزدوج هنا.
@@ -368,9 +424,11 @@ function journalInvoice(inv) {
 
 function journalPayment(inv, date) {
   const bank = inv.payMethod === 'بنكي'
+  // فاتورة تأمين: المريض يسدد حصته فقط، وحصة شركة التأمين تبقى ذمة عليها في 1130
+  const collected = Number(inv.collected != null ? inv.collected : inv.total)
   return postJournal('payment', inv.id, `تحصيل فاتورة ${inv.id} — ${inv.patientName} (${bank ? 'بنكي' : 'نقدي'})`, date || new Date().toISOString().slice(0, 10), [
-    { account: bank ? '1120' : '1110', debit: inv.total, credit: 0, label: bank ? 'تحصيل بنكي — بطاقة' : 'تحصيل نقدي' },
-    { account: '1130', debit: 0, credit: inv.total, label: 'سداد ذمم' },
+    { account: bank ? '1120' : '1110', debit: collected, credit: 0, label: bank ? 'تحصيل بنكي — بطاقة' : 'تحصيل نقدي' },
+    { account: '1130', debit: 0, credit: collected, label: inv.insurerShare ? 'سداد ذمم — حصة المريض' : 'سداد ذمم' },
   ])
 }
 
@@ -447,6 +505,14 @@ function ensureAccounting() {
     t.deductions += Number(p.attDeductions) || (p.gross ? 0 : (Number(p.deduction) || 0))
   }
   for (const [m, t] of Object.entries(months).sort()) journalPayroll(`PR-${m}`, m, t)
+  for (const c of db.claims || []) {
+    if (c.status === 'مسددة' && Number(c.approvedAmount) && c.remittanceAt) {
+      postJournal('remittance', c.claimId, `تحويل ${c.insurer} — تسوية مطالبة ${c.claimId}`, String(c.remittanceAt).slice(0, 10), [
+        { account: '1120', debit: Number(c.approvedAmount), credit: 0, label: 'تحويل بنكي من شركة التأمين' },
+        { account: '1130', debit: 0, credit: Number(c.approvedAmount), label: 'تسوية ذمم شركات التأمين' },
+      ])
+    }
+  }
   for (const e of [...db.expenses].sort((a, b) => String(a.date).localeCompare(String(b.date)))) journalExpense(e)
   // رصيد افتتاحي للمخزون: قيمة الرصيد الحالي ناقص قيمة فواتير الموردين المبذورة
   const billedTotal = (db.purchases || []).filter((po) => po.billStatus === 'مفوتر' || po.billStatus === 'مدفوع').reduce((s, po) => s + (Number(po.billTotal) || 0), 0)
@@ -480,6 +546,7 @@ function runAction(name, body, user) {
     if (body.attachmentName !== undefined) o.attachmentName = body.attachmentName
     if (body.attachmentData !== undefined) o.attachmentData = body.attachmentData
     o.updatedAt = new Date().toISOString()
+    if (o.status === 'النتيجة جاهزة') notifyResults(o)
     saveDb()
     return [200, o]
   }
@@ -607,6 +674,72 @@ function runAction(name, body, user) {
     return [200, inv]
   }
 
+  if (name === 'nphies-eligibility') {
+    // محاكاة فحص أهلية نفيس (NPHIES) — لا يوجد اتصال فعلي بالمنصة
+    const patient = db.patients.find((x) => x.mrn === String(body.mrn || ''))
+    if (!patient) return [404, { error: 'المريض غير موجود' }]
+    const insurer = String(body.insurer || patient.insurer || '')
+    const coverage = coverageFor(insurer)
+    return [200, {
+      simulated: true, eligible: true, status: 'تغطية نشطة',
+      memberId: patient.nationalId || patient.mrn, patientName: patient.name, insurer,
+      coveragePct: coverage, networkClass: 'فئة أ', copay: '20 ر.س للكشف',
+      ref: 'NPH-ELG-' + Date.now().toString(36).toUpperCase(),
+      at: new Date().toISOString(),
+    }]
+  }
+
+  if (name === 'claim-submit-nphies') {
+    const c = db.claims.find((x) => x.claimId === String(body.id || ''))
+    if (!c) return [404, { error: 'المطالبة غير موجودة' }]
+    if (c.nphiesRef) return [400, { error: 'أرسلت لنفيس بالفعل' }]
+    c.nphiesStatus = 'مُحالة لنفيس'
+    c.nphiesRef = 'NPH-CLM-' + Date.now().toString(36).toUpperCase()
+    c.nphiesAt = new Date().toISOString()
+    c.simulated = true
+    saveDb()
+    return [200, c]
+  }
+
+  if (name === 'claim-insurer-decision') {
+    // محاكاة رد شركة التأمين على المطالبة (اعتماد / اعتماد جزئي / رفض)
+    const c = db.claims.find((x) => x.claimId === String(body.id || ''))
+    if (!c) return [404, { error: 'المطالبة غير موجودة' }]
+    if (c.status === 'مسددة') return [400, { error: 'المطالبة مسددة بالفعل' }]
+    const d = String(body.decision || '')
+    if (d === 'approved') { c.status = 'معتمدة'; c.approvedAmount = Number(c.amount) }
+    else if (d === 'partial') {
+      const amt = Math.round(Number(body.approvedAmount) * 100) / 100
+      if (!amt || amt >= Number(c.amount)) return [400, { error: 'مبلغ الاعتماد الجزئي يجب أن يكون أقل من قيمة المطالبة وأكبر من صفر' }]
+      c.status = 'معتمدة جزئياً'; c.approvedAmount = amt
+    } else if (d === 'rejected') { c.status = 'مرفوضة' }
+    else return [400, { error: 'قرار غير معروف' }]
+    if (body.note) c.note = String(body.note).slice(0, 200)
+    c.decidedAt = new Date().toISOString()
+    c.simulated = true
+    saveDb()
+    return [200, c]
+  }
+
+  if (name === 'claim-remittance') {
+    // محاكاة تحويل شركة التأمين: يسدد الذمة محاسبياً (مدين 1120 بنك / دائن 1130 ذمم تأمين)
+    const c = db.claims.find((x) => x.claimId === String(body.id || ''))
+    if (!c) return [404, { error: 'المطالبة غير موجودة' }]
+    if (c.status === 'مسددة') return [400, { error: 'سُددت بالفعل' }]
+    if (c.status !== 'معتمدة' && c.status !== 'معتمدة جزئياً') return [400, { error: 'لا يمكن تسجيل التحويل قبل اعتماد شركة التأمين' }]
+    const amt = Math.round(Number(c.approvedAmount) * 100) / 100
+    postJournal('remittance', c.claimId, `تحويل ${c.insurer} — تسوية مطالبة ${c.claimId}`, new Date().toISOString().slice(0, 10), [
+      { account: '1120', debit: amt, credit: 0, label: 'تحويل بنكي من شركة التأمين' },
+      { account: '1130', debit: 0, credit: amt, label: 'تسوية ذمم شركات التأمين' },
+    ])
+    c.status = 'مسددة'
+    c.remittanceAt = new Date().toISOString()
+    c.nphiesStatus = 'مسددة'
+    c.simulated = true
+    saveDb()
+    return [200, c]
+  }
+
   if (name === 'pay-invoice') {
     const inv = db.invoices.find((x) => x.id === String(body.id || ''))
     if (!inv) return [404, { error: 'الفاتورة غير موجودة' }]
@@ -621,7 +754,29 @@ function runAction(name, body, user) {
       inv.cardLast4 = String(body.cardLast4 || '').replace(/\D/g, '').slice(-4) || '0000'
       inv.simulated = true
     }
+    if (inv.insurer && inv.insurer !== 'نقدي') {
+      // فاتورة تأمين: نحصّل من المريض حصته (copay) فقط وننشئ مطالبة لشركة التأمين بحصتها
+      const pct = Number(inv.coveragePct) || coverageFor(inv.insurer)
+      const share = Math.round(Number(inv.total) * pct) / 100
+      inv.coveragePct = pct
+      inv.insurerShare = share
+      inv.patientShare = Math.round((Number(inv.total) - share) * 100) / 100
+      inv.collected = inv.patientShare
+      const claim = {
+        claimId: nextId(db.claims, 'claimId', 'CLM-', 3), kind: 'مطالبة',
+        mrn: inv.mrn, patientName: inv.patientName, insurer: inv.insurer,
+        service: `فاتورة ${inv.id} — ${inv.kind}`, amount: share, status: 'مقدمة',
+        date: new Date().toISOString().slice(0, 10), invoiceId: inv.id,
+        note: 'أُنشئت تلقائياً عند تحصيل حصة المريض', simulated: true,
+        createdAt: new Date().toISOString(),
+      }
+      db.claims.push(claim)
+      inv.claimId = claim.claimId
+    } else {
+      inv.collected = inv.total
+    }
     journalPayment(inv)
+    notifyPayment(inv)
     saveDb()
     return [200, inv]
   }
@@ -735,7 +890,13 @@ function portalPayload(patient) {
     count: invoices.length,
     total: invoices.reduce((s, i) => s + (Number(i.total) || 0), 0),
     paid: invoices.filter((i) => i.status === 'مدفوعة').reduce((s, i) => s + (Number(i.total) || 0), 0),
-    outstanding: invoices.filter((i) => i.status !== 'مدفوعة').reduce((s, i) => s + (Number(i.total) || 0), 0),
+    outstanding: invoices.filter((i) => i.status !== 'مدفوعة').reduce((s, i) => {
+      if (i.insurer && i.insurer !== 'نقدي') {
+        const copay = Number(i.patientShare) || (Number(i.total) - Math.round(Number(i.total) * (Number(i.coveragePct) || 80)) / 100)
+        return s + copay
+      }
+      return s + (Number(i.total) || 0)
+    }, 0),
   }
   // live queue: this patient's active visit (not done), newest first
   let queue = null
@@ -754,8 +915,9 @@ function portalPayload(patient) {
     if (upcoming) queue = { pending: true, doctor: upcoming.doctor, specialty: upcoming.clinic, date: upcoming.date, time: upcoming.time }
   }
   return {
-    profile: { name: patient.name, mrn: patient.mrn, phone: patient.phone, age: patient.age, gender: patient.gender, insurer: patient.insurer },
+    profile: { name: patient.name, mrn: patient.mrn, phone: patient.phone, age: patient.age, gender: patient.gender, insurer: patient.insurer, nationalId: patient.nationalId },
     queue, appointments, visits, orders, invoices, totals,
+    notifications: (db.notifications || []).filter((n) => n.mrn === patient.mrn).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 20),
   }
 }
 
@@ -833,6 +995,7 @@ async function handleApi(req, res, url) {
     if (collection === 'messages') row.read = false
     assignId(collection, row)
     db[collection].push(row)
+    if (collection === 'bookings') notifyBooking(row)
     audit(user, 'إضافة (من الموقع)', collection, rowId(collection, row))
     saveDb()
     return send(res, 200, row)
@@ -929,6 +1092,8 @@ async function handleApi(req, res, url) {
       db[collection].push(row)
       if (collection === 'invoices') journalInvoice(row)
       if (collection === 'expenses') journalExpense(row)
+      if (collection === 'bookings') notifyBooking(row)
+      if (collection === 'visits') notifyCheckin(row)
       audit(user, 'إضافة', collection, rowId(collection, row))
       saveDb()
       return send(res, 200, row)
@@ -963,8 +1128,12 @@ async function handleApi(req, res, url) {
         return send(res, 200, publicUserFull(row))
       }
       const wasPaid = collection === 'invoices' && row.status === 'مدفوعة'
+      const wasStage = collection === 'visits' ? row.stage : null
+      const wasReminder = collection === 'bookings' ? row.reminder : null
       Object.assign(row, await readBody(req), { updatedAt: new Date().toISOString() })
       if (collection === 'invoices' && !wasPaid && row.status === 'مدفوعة') journalPayment(row)
+      if (collection === 'visits' && wasStage !== 'تم' && row.stage === 'تم') notifyVisitDone(row)
+      if (collection === 'bookings' && wasReminder !== 'تم الإرسال' && row.reminder === 'تم الإرسال') notifyReminder(row)
       audit(user, 'تعديل', collection, rowId(collection, row))
       saveDb()
       return send(res, 200, row)

@@ -3,7 +3,7 @@ import { Plus, Pencil, Search, FileText } from 'lucide-react'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea, TableWrap, Th, Td, money } from '../ui'
 
-const EMPTY_FORM = { name: '', phone: '', gender: 'ذكر', age: '', insurer: 'نقدي', notes: '' }
+const EMPTY_FORM = { name: '', phone: '', nationalId: '', gender: 'ذكر', age: '', insurer: 'نقدي', notes: '' }
 
 export default function PatientsTab({ user }) {
   const [rows, setRows] = useState(null)
@@ -16,7 +16,7 @@ export default function PatientsTab({ user }) {
 
   if (!rows) return <Spinner />
   const canEdit = user.role !== 'doctor'
-  const filtered = rows.filter((p) => !q || p.name.includes(q) || p.mrn.includes(q) || (p.phone || '').includes(q))
+  const filtered = rows.filter((p) => !q || p.name.includes(q) || p.mrn.includes(q) || (p.phone || '').includes(q) || (p.nationalId || '').includes(q))
 
   return (
     <div className="space-y-4">
@@ -40,7 +40,10 @@ export default function PatientsTab({ user }) {
             {filtered.map((p) => (
               <tr key={p.mrn} className="border-b border-primary/5 hover:bg-primary/2">
                 <Td className="font-mono text-xs" >{p.mrn}</Td>
-                <Td className="font-bold">{p.name}</Td>
+                <Td>
+                  <div className="font-bold">{p.name}</div>
+                  {p.nationalId && <div className="text-[11px] text-primary/40 mt-0.5" dir="ltr">ID {p.nationalId}</div>}
+                </Td>
                 <Td dir="ltr" className="text-start">{p.phone}</Td>
                 <Td>{p.gender}</Td>
                 <Td>{p.age}</Td>
@@ -88,6 +91,7 @@ function PatientForm({ row, onClose, onSaved }) {
         <Field label="الاسم" required><Input value={form.name} onChange={set('name')} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="الهاتف" required><Input value={form.phone} onChange={set('phone')} dir="ltr" /></Field>
+          <Field label="رقم الهوية/الإقامة"><Input value={form.nationalId || ''} onChange={set('nationalId')} dir="ltr" inputMode="numeric" maxLength={10} /></Field>
           <Field label="السن"><Input type="number" min="0" max="120" value={form.age} onChange={set('age')} dir="ltr" /></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">

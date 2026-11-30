@@ -42,27 +42,42 @@
   "claimId": "CLM-004",
   "kind": "مطالبة",
   "mrn": "MRN-1005",
-  "patientName": "سارة القحطاني",
+  "patientName": "نورهان مجدي",
   "insurer": "التعاونية",
-  "service": "فاتورة INV-1021 — كشف نساء + سونار",
+  "service": "فاتورة INV-1801 — كشف باطنة + سونار",
   "amount": 690,
   "status": "مسددة",
   "date": "2026-11-10",
   "note": "سداد دفعة نوفمبر الأولى",
-  "createdAt": "2026-11-10T08:00:00+00:00"
+  "createdAt": "2026-11-10T08:00:00+00:00",
+  "invoiceId": "INV-1801",
+  "approvedAmount": 690,
+  "decidedAt": "2026-11-12T10:00:00.000Z",
+  "remittanceAt": "2026-11-14T09:00:00.000Z",
+  "nphiesStatus": "مسددة",
+  "nphiesRef": "NPH-CLM-A91K2",
+  "nphiesAt": "2026-11-10T12:00:00.000Z",
+  "simulated": true
  },
  {
   "claimId": "CLM-005",
   "kind": "مطالبة",
   "mrn": "MRN-1031",
-  "patientName": "خالد المالكي",
+  "patientName": "كريم حجازي",
   "insurer": "بوبا العربية",
-  "service": "فاتورة INV-1088 — كشف باطنة + تحاليل",
-  "amount": 520,
-  "status": "مقدمة",
+  "service": "فاتورة INV-1802 — كشف باطنة + تحاليل",
+  "amount": 552,
+  "status": "معتمدة جزئياً",
   "date": "2026-11-20",
-  "note": "",
-  "createdAt": "2026-11-20T08:00:00+00:00"
+  "note": "استبعاد 72 ر.س: تحليل غير مغطى في البوليصة",
+  "createdAt": "2026-11-20T08:00:00+00:00",
+  "invoiceId": "INV-1802",
+  "approvedAmount": 480,
+  "decidedAt": "2026-11-25T10:00:00.000Z",
+  "nphiesStatus": "معتمدة جزئياً",
+  "nphiesRef": "NPH-CLM-B77Q1",
+  "nphiesAt": "2026-11-20T14:00:00.000Z",
+  "simulated": true
  },
  {
   "claimId": "CLM-006",
@@ -75,6 +90,10 @@
   "status": "مقدمة",
   "date": "2026-11-27",
   "note": "",
-  "createdAt": "2026-11-27T08:00:00+00:00"
+  "createdAt": "2026-11-27T08:00:00+00:00",
+  "nphiesStatus": "مُحالة لنفيس",
+  "nphiesRef": "NPH-CLM-C55M9",
+  "nphiesAt": "2026-11-27T10:00:00.000Z",
+  "simulated": true
  }
 ]

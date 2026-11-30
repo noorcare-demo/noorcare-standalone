@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   Ticket, CalendarDays, Stethoscope, FlaskConical, Receipt, LogOut, Loader2,
   Clock3, UserRound, Wallet, FileText, Paperclip,
-} from 'lucide-react'
+  Bell } from 'lucide-react'
 import { fmtMoney } from '../lib/settings'
 
 async function req(method, url, body) {
@@ -144,13 +144,13 @@ export default function Portal() {
     )
   }
 
-  const { profile, queue, appointments, visits, orders, invoices, totals } = data
+  const { profile, queue, appointments, visits, orders, invoices, totals, notifications = [] } = data
   return (
     <div className="max-w-4xl mx-auto py-8 space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-display font-black text-primary text-2xl">أهلاً {profile.name}</h2>
-          <p className="text-xs text-primary/50 mt-0.5">ملف رقم {profile.mrn}{profile.insurer ? ` · التأمين: ${profile.insurer}` : ''}</p>
+          <p className="text-xs text-primary/50 mt-0.5">ملف رقم {profile.mrn}{profile.nationalId ? ` · الهوية ${profile.nationalId}` : ''}{profile.insurer ? ` · التأمين: ${profile.insurer}` : ''}</p>
         </div>
         <button onClick={logout} className="inline-flex items-center gap-1.5 text-sm font-bold text-primary/60 hover:text-red-600 transition">
           <LogOut size={16} /> خروج
@@ -158,6 +158,26 @@ export default function Portal() {
       </div>
 
       <QueueHero queue={queue} />
+
+      <div className={card}>
+        <SectionTitle icon={Bell}>رسائلك ({notifications.length})</SectionTitle>
+        {notifications.length === 0 ? (
+          <div className="text-sm text-primary/50">لا توجد رسائل بعد — تصلك هنا رسائل تأكيد الحجز والتذكير والنتائج (محاكاة).</div>
+        ) : (
+          <div className="space-y-2 max-h-72 overflow-y-auto pe-1">
+            {notifications.map((n) => (
+              <div key={n.id} className="rounded-xl bg-primary/[0.04] border border-primary/10 p-3">
+                <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                  <span className={`font-bold ${n.channel === 'واتساب' ? 'text-emerald-700' : 'text-sky-700'}`}>{n.channel}</span>
+                  <span className="text-primary/50">{n.step}</span>
+                  <span className="text-primary/30 ms-auto" dir="ltr">{String(n.createdAt || '').slice(0, 16).replace('T', ' ')}</span>
+                </div>
+                <div className="text-[13px] text-primary/80 mt-1 leading-relaxed">{n.text}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="grid md:grid-cols-3 gap-4">
         <div className={card}>
@@ -241,6 +261,11 @@ export default function Portal() {
             <div key={i.id} className="flex items-center justify-between gap-3 rounded-xl bg-primary/3 px-3 py-2.5">
               <div>
                 <div className="text-sm font-bold text-primary">{i.id}{i.insurer ? ` · ${i.insurer}` : ' · نقدي'}</div>
+                {!!(i.insurer && i.insurer !== 'نقدي') && (
+                  <div className="text-[11px] text-sky-700 mt-0.5">
+                    التأمين يغطي {fmtMoney(Number(i.insurerShare) || Math.round(Number(i.total) * (Number(i.coveragePct) || 80)) / 100)} · عليك {fmtMoney(Number(i.patientShare) || (Number(i.total) - Math.round(Number(i.total) * (Number(i.coveragePct) || 80)) / 100))}
+                  </div>
+                )}
                 <div className="text-xs text-primary/50 mt-0.5">{i.date}{i.status === 'مدفوعة' ? ` · سداد: ${i.payMethod === 'بنكي' ? `بطاقة ${i.cardBrand || ''} ****${i.cardLast4 || ''}` : 'نقدي'}` : ''}</div>
               </div>
               <div className="flex items-center gap-2">

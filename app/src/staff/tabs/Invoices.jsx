@@ -3,6 +3,10 @@ import { Plus, Check, Printer, FilePlus2, Banknote, CreditCard, ShieldCheck } fr
 import { db } from '../../lib/api'
 import { vatPct } from '../../lib/settings'
 import { CLINIC } from '../../data/clinic'
+import QRCode from 'qrcode'
+
+const INSURER_COVERAGE = { 'التعاونية': 80, 'بوبا العربية': 80, 'ميدغلف': 75, 'الراجحي تكافل': 80, 'ملاذ': 70 }
+const covFor = (ins) => INSURER_COVERAGE[ins] || 80
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
 export default function InvoicesTab() {
@@ -69,7 +73,12 @@ export default function InvoicesTab() {
                 <Td className="font-bold">{i.patientName}</Td>
                 <Td className="font-mono text-xs">{i.visitId || <span className="font-sans text-primary/40">مباشرة</span>}</Td>
                 <Td>{i.kind}{i.insurer ? ` — ${i.insurer}` : ''}</Td>
-                <Td className="font-bold">{money(i.total)}</Td>
+                <Td>
+                  <div className="font-bold">{money(i.total)}</div>
+                  {!!(i.insurer && i.insurer !== 'نقدي') && (
+                    <div className="text-[10px] text-sky-700 mt-0.5">تأمين {money(Number(i.insurerShare) || Math.round(Number(i.total) * (i.coveragePct || covFor(i.insurer))) / 100)} + مريض {money(Number(i.patientShare) || (Number(i.total) - Math.round(Number(i.total) * (i.coveragePct || covFor(i.insurer))) / 100))}</div>
+                  )}
+                </Td>
                 <Td><Badge>{i.status}</Badge>{i.status === 'مدفوعة' && <div className="text-[10px] text-primary/50 mt-0.5">{i.payMethod === 'بنكي' ? `بطاقة ${i.cardBrand || ''} ****${i.cardLast4 || ''}` : 'نقدي'}</div>}</Td>
                 <Td>
                   <div className="flex gap-1">
@@ -207,6 +216,14 @@ function InvoiceView({ inv, onClose }) {
           <b>{inv.patientName}</b> ({inv.mrn}) — {inv.visitId ? `زيارة ${inv.visitId}` : 'فاتورة مباشرة بدون زيارة'}
           <div className="text-xs text-primary/60 mt-0.5">{inv.kind}{inv.insurer ? ` — ${inv.insurer}` : ''}</div>
         </div>
+        {!!(inv.insurer && inv.insurer !== 'نقدي') && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm space-y-1">
+            <div className="flex justify-between font-bold text-sky-800"><span>تغطية التأمين ({inv.insurer})</span><span>{inv.coveragePct || covFor(inv.insurer)}%</span></div>
+            <div className="flex justify-between text-sky-800"><span>حصة شركة التأمين</span><span>{money(Number(inv.insurerShare) || Math.round(Number(inv.total) * (inv.coveragePct || covFor(inv.insurer))) / 100)}</span></div>
+            <div className="flex justify-between font-bold text-sky-900"><span>حصة المريض (copay)</span><span>{money(Number(inv.patientShare) || (Number(inv.total) - Math.round(Number(inv.total) * (inv.coveragePct || covFor(inv.insurer))) / 100))}</span></div>
+            {inv.claimId && <div className="text-[11px] text-sky-700/80 pt-0.5 border-t border-sky-200">مطالبة التأمين: <b dir="ltr">{inv.claimId}</b> — تُتابع من شاشة التأمين والمطالبات (محاكاة نفيس)</div>}
+          </div>
+        )}
         <table className="w-full">
           <thead><tr className="text-[11px] text-primary/50 border-b border-primary/10">
             <th className="text-start py-1.5">البيان</th><th className="text-start">كمية</th><th className="text-start">سعر</th><th className="text-start">قيمة</th>
@@ -224,6 +241,7 @@ function InvoiceView({ inv, onClose }) {
           <Row k={`ضريبة القيمة المضافة (${vatPct()}%)`} v={money(inv.vat)} />
           <Row k="الإجمالي المستحق" v={money(inv.total)} bold />
         </div>
+        <ZatcaBlock inv={inv} />
         {inv.status === 'مدفوعة' && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm space-y-1">
             <div className="flex justify-between font-bold text-emerald-800">
@@ -251,6 +269,44 @@ function InvoiceView({ inv, onClose }) {
   )
 }
 
+// فاتورة إلكترونية على غرار متطلبات هيئة الزكاة والضريبة والجمارك (ZATCA) — محاكاة للعرض
+function zatcaTLV({ seller, vatNo, ts, total, vat }) {
+  const enc = (tag, val) => {
+    const b = new TextEncoder().encode(String(val))
+    return [tag, b.length, ...b]
+  }
+  const bytes = new Uint8Array([...enc(1, seller), ...enc(2, vatNo), ...enc(3, ts), ...enc(4, total), ...enc(5, vat)])
+  let bin = ''
+  bytes.forEach((b) => { bin += String.fromCharCode(b) })
+  return btoa(bin)
+}
+
+function ZatcaBlock({ inv }) {
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    const ts = new Date(inv.paidAt || inv.date || Date.now()).toISOString()
+    const payload = zatcaTLV({
+      seller: CLINIC.name,
+      vatNo: CLINIC.vatNo,
+      ts,
+      total: Number(inv.total || 0).toFixed(2),
+      vat: Number(inv.vat || 0).toFixed(2),
+    })
+    QRCode.toDataURL(payload, { width: 110, margin: 1, color: { dark: '#15302b' } }).then(setSrc).catch(() => {})
+  }, [inv.id])
+  return (
+    <div className="rounded-xl border border-primary/15 bg-primary/[0.03] p-3 flex items-center gap-3">
+      {src && <img src={src} alt="QR" className="w-[84px] h-[84px] rounded-lg shrink-0" />}
+      <div className="flex-1 min-w-0">
+        <div className="font-bold text-[13px] text-primary">فاتورة ضريبية إلكترونية</div>
+        <div className="text-[11px] text-primary/60 mt-0.5">الرقم الضريبي: <span dir="ltr">{CLINIC.vatNo}</span></div>
+        <div className="text-[11px] text-primary/60">رمز QR مشفّر على نمط متطلبات هيئة الزكاة والضريبة والجمارك (المرحلة الأولى)</div>
+        <div className="text-[9.5px] text-amber-600 font-bold mt-1 flex items-center gap-1"><ShieldCheck size={10} /> عرض محاكى — لا يمثل تكاملاً فعلياً مع فاتورة (Fatoora)</div>
+      </div>
+    </div>
+  )
+}
+
 function brandOf(num) {
   const d = String(num || '').replace(/\D/g, '')
   if (d.startsWith('4')) return 'فيزا'
@@ -270,6 +326,10 @@ function PayModal({ inv, onClose, onPaid }) {
 
   const digits = num.replace(/\D/g, '')
   const brand = brandOf(digits)
+  const isIns = !!(inv.insurer && inv.insurer !== 'نقدي')
+  const pct = Number(inv.coveragePct) || (isIns ? covFor(inv.insurer) : 0)
+  const share = isIns ? Math.round(Number(inv.total) * pct) / 100 : 0
+  const copay = isIns ? Math.round((Number(inv.total) - share) * 100) / 100 : Number(inv.total)
 
   async function confirm() {
     setError('')
@@ -296,8 +356,15 @@ function PayModal({ inv, onClose, onPaid }) {
     <Modal title={`تحصيل فاتورة ${inv.id} — ${money(inv.total)}`} onClose={onClose}>
       <div className="space-y-3">
         <div className="bg-primary/4 rounded-xl p-3 text-sm">
-          <b>{inv.patientName}</b> · المستحق الآن: <b className="text-primary">{money(inv.total)}</b>
+          <b>{inv.patientName}</b> · المستحق الآن: <b className="text-primary">{money(isIns ? copay : inv.total)}</b>
         </div>
+        {isIns && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm space-y-1">
+            <div className="flex justify-between font-bold text-sky-800"><span>فاتورة تأمين — {inv.insurer}</span><span>{pct}% تغطية</span></div>
+            <div className="flex justify-between text-sky-800"><span>يغطي التأمين (مطالبة تُنشأ تلقائياً)</span><span>{money(share)}</span></div>
+            <div className="flex justify-between font-bold text-sky-900 border-t border-sky-200 pt-1"><span>يتحمل المريض الآن</span><span>{money(copay)}</span></div>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2">
           {[['نقدي', Banknote, 'تحصيل كاش في الصندوق'], ['بنكي', CreditCard, 'بطاقة بنكية (شبكة)']].map(([m, Icon, hint]) => (
             <button key={m} onClick={() => setMethod(m)}
@@ -338,7 +405,7 @@ function PayModal({ inv, onClose, onPaid }) {
         )}
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={confirm} disabled={busy} className="flex-1">{busy ? 'جارٍ التحصيل...' : method === 'بنكي' ? `ادفع ${money(inv.total)} بالبطاقة` : `تأكيد تحصيل ${money(inv.total)} نقداً`}</Btn>
+          <Btn onClick={confirm} disabled={busy} className="flex-1">{busy ? 'جارٍ التحصيل...' : method === 'بنكي' ? `ادفع ${money(isIns ? copay : inv.total)} بالبطاقة` : `تأكيد تحصيل ${money(isIns ? copay : inv.total)} نقداً`}</Btn>
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
         <p className="text-[10px] text-primary/40 text-center">يُقيد التحصيل محاسبياً في {method === 'بنكي' ? 'حساب البنك (1120)' : 'الصندوق (1110)'} تلقائياً</p>

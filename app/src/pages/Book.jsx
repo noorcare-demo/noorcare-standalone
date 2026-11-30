@@ -39,7 +39,7 @@ export default function Book() {
   const [service, setService] = useState(null)
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
-  const [form, setForm] = useState({ name: '', phone: '', notes: '' })
+  const [form, setForm] = useState({ name: '', phone: '', nationalId: '', notes: '' })
   const [step, setStep] = useState(1)
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
@@ -92,7 +92,7 @@ export default function Book() {
       doctor: service.doctor || '—',
       price: service.price,
       date, time,
-      name, phone,
+      name, phone, nationalId: form.nationalId.trim(),
       notes: form.notes.trim(),
       status: 'مؤكد',
       createdAtLocal: new Date().toISOString(),
@@ -233,6 +233,14 @@ export default function Book() {
                     <Phone size={16} className="text-primary/60" />
                     <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}
                       inputMode="tel" placeholder="01xxxxxxxxx"
+                      className="flex-1 bg-transparent py-3 text-sm outline-none" />
+                  </div>
+                </label>
+                <label className="block">
+                  <span className="block text-[12.5px] text-[#15302b]/60 mb-1.5">رقم الهوية/الإقامة (اختياري)</span>
+                  <div className="flex items-center gap-2 px-4 rounded-xl bg-primary/[0.04] border border-primary/12 focus-within:border-primary/40 focus-within:bg-white transition-colors" dir="ltr">
+                    <input value={form.nationalId} onChange={(e) => setForm({ ...form, nationalId: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                      inputMode="numeric" placeholder="10 أرقام — تبدأ بـ1 سعودي أو 2 إقامة"
                       className="flex-1 bg-transparent py-3 text-sm outline-none" />
                   </div>
                 </label>

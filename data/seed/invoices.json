@@ -18007,6 +18007,73 @@
   "kind": "تأمين",
   "insurer": "بوبا العربية",
   "status": "غير مدفوعة",
-  "createdAt": "2026-11-19T11:00:00+00:00"
+  "createdAt": "2026-11-19T11:00:00+00:00",
+  "coveragePct": 80
+ },
+ {
+  "id": "INV-1801",
+  "visitId": null,
+  "mrn": "MRN-1005",
+  "patientName": "نورهان مجدي",
+  "date": "2026-11-10",
+  "lines": [
+   {
+    "label": "كشف باطنة - د. محمد العتيبي",
+    "qty": 1,
+    "price": 400
+   },
+   {
+    "label": "سونار بطن وحوض (أشعة)",
+    "qty": 1,
+    "price": 350
+   }
+  ],
+  "subtotal": 750,
+  "vat": 112.5,
+  "total": 862.5,
+  "kind": "تأمين",
+  "insurer": "التعاونية",
+  "coveragePct": 80,
+  "insurerShare": 690,
+  "patientShare": 172.5,
+  "collected": 172.5,
+  "claimId": "CLM-004",
+  "status": "مدفوعة",
+  "payMethod": "نقدي",
+  "paidAt": "2026-11-10T11:30:00.000Z",
+  "createdAt": "2026-11-10T11:00:00.000Z"
+ },
+ {
+  "id": "INV-1802",
+  "visitId": null,
+  "mrn": "MRN-1031",
+  "patientName": "كريم حجازي",
+  "date": "2026-11-20",
+  "lines": [
+   {
+    "label": "كشف باطنة - د. محمد العتيبي",
+    "qty": 1,
+    "price": 400
+   },
+   {
+    "label": "تحاليل شاملة (CBC + كيمياء)",
+    "qty": 1,
+    "price": 200
+   }
+  ],
+  "subtotal": 600,
+  "vat": 90,
+  "total": 690,
+  "kind": "تأمين",
+  "insurer": "بوبا العربية",
+  "coveragePct": 80,
+  "insurerShare": 552,
+  "patientShare": 138,
+  "collected": 138,
+  "claimId": "CLM-005",
+  "status": "مدفوعة",
+  "payMethod": "نقدي",
+  "paidAt": "2026-11-20T13:15:00.000Z",
+  "createdAt": "2026-11-20T13:00:00.000Z"
  }
 ]
