@@ -232,16 +232,27 @@ const ALL_ON = { view: true, add: true, edit: true, del: true, export: true, pri
 // الصلاحيات الحساسة لا تُمنح تلقائياً لأي دور إلا لمن يحتاجها فعلاً
 const PAY_PAGES = { accountant: ['invoices', 'purchases', 'payroll', 'claims', 'expenses'], reception: ['invoices'] }
 const APPROVE_PAGES = { accountant: ['claims'], reception: ['claims'], hr: ['leaves', 'tickets'] }
-const HIDDEN_PAGES = { doctor: ['invoices'] }
+
+// الصفحات المسموحة لكل دور (نفس تبويبات النظام) — الصلاحيات تُبنى عليها
+const PAGE_WHITELIST = {
+  doctor: ['patients', 'bookings', 'visits', 'orders', 'myhr'],
+  reception: ['patients', 'bookings', 'visits', 'orders', 'invoices', 'claims', 'messages', 'moves', 'locations', 'attendance', 'myhr'],
+  accountant: ['patients', 'visits', 'orders', 'invoices', 'claims', 'journal', 'accounts', 'expenses', 'purchases', 'suppliers', 'moves', 'locations', 'pharmacy', 'employees', 'payroll', 'reports', 'attendance', 'myhr'],
+  employee: ['myhr'],
+  hr: ['employees', 'attendance', 'shifts', 'leaves', 'payroll', 'settings', 'myhr'],
+}
+// صفحات للقراءة فقط تُضاف لدور معيّن رغم أنها ليست في ACL
+const READ_ONLY_EXTRA = { accountant: ['reports'] }
 
 function defaultRolePerms(roleId) {
   const acl = ACL[roleId] || {}
+  const pages = PAGE_WHITELIST[roleId] || Object.keys(acl)
   const perms = {}
-  for (const [pid] of PERM_PAGES) {
-    const level = acl[pid] || acl['*']
+  for (const pid of pages) {
+    if (!PERM_PAGES.some(([x]) => x === pid)) continue
+    const level = acl[pid] || (pid === 'myhr' ? 'r' : null) || ((READ_ONLY_EXTRA[roleId] || []).includes(pid) ? 'r' : null)
     if (!level) continue
-    if ((HIDDEN_PAGES[roleId] || []).includes(pid)) continue
-    const rw = level === 'rw'
+    const rw = level === 'rw' && pid !== 'myhr'
     perms[pid] = {
       view: true, add: rw, edit: rw, del: rw, export: true, print: true,
       approve: (APPROVE_PAGES[roleId] || []).includes(pid),
