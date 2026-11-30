@@ -8,6 +8,7 @@ import QRCode from 'qrcode'
 const INSURER_COVERAGE = { 'التعاونية': 80, 'بوبا العربية': 80, 'ميدغلف': 75, 'الراجحي تكافل': 80, 'ملاذ': 70 }
 const covFor = (ins) => INSURER_COVERAGE[ins] || 80
 import { clinic } from '../../lib/clinic'
+import { printInvoiceWithQR } from '../../lib/print'
 import PatientPicker from '../PatientPicker'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
@@ -203,7 +204,13 @@ function DirectInvoice({ onClose, onSaved }) {
   )
 }
 
-function InvoiceView({ inv, onClose }) {
+export function InvoiceView({ inv, onClose }) {
+  const [qr, setQr] = useState('')
+  useEffect(() => {
+    const ts = new Date(inv.paidAt || inv.date || Date.now()).toISOString()
+    const payload = zatcaTLV({ seller: clinic().name, vatNo: CLINIC.vatNo, ts, total: Number(inv.total || 0).toFixed(2), vat: Number(inv.vat || 0).toFixed(2) })
+    QRCode.toDataURL(payload, { width: 220, margin: 1 }).then(setQr).catch(() => setQr(''))
+  }, [inv.id])
   return (
     <Modal title={`فاتورة ${inv.id}`} onClose={onClose}>
       <div className="space-y-3 text-sm">
@@ -260,7 +267,7 @@ function InvoiceView({ inv, onClose }) {
         )}
         <div className="flex items-center justify-between pt-2">
           <Badge>{inv.status}</Badge>
-          <Btn variant="secondary" onClick={() => window.print()}><Printer size={14} /> طباعة {inv.status === 'مدفوعة' ? 'الإيصال' : 'الفاتورة'}</Btn>
+          <Btn variant="secondary" onClick={() => printInvoiceWithQR(inv, clinic(), CLINIC.vatNo)}><Printer size={14} /> طباعة {inv.status === 'مدفوعة' ? 'الإيصال' : 'الفاتورة'}</Btn>
         </div>
       </div>
     </Modal>
