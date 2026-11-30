@@ -13,9 +13,10 @@ export default function UsersTab({ user }) {
   const [showNew, setShowNew] = useState(false)
   const [resetFor, setResetFor] = useState(null)
   const [error, setError] = useState('')
+  const [roles, setRoles] = useState([])
 
   const load = () => db.list('users').then(setRows).catch(() => setRows([]))
-  useEffect(() => { load(); db.list('employees').then(setEmployees).catch(() => {}) }, [])
+  useEffect(() => { load(); db.list('employees').then(setEmployees).catch(() => {}); db.list('roles').then(setRoles).catch(() => {}) }, [])
 
   async function patch(username, p) {
     setError('')
