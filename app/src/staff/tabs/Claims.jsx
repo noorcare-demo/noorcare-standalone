@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { db } from '../../lib/api'
+import PatientCard from '../PatientCard'
 import { Card, Btn, Badge, Empty, Spinner, useAsync, TableWrap, Th, Td, Modal, Field, Input, Select, money } from '../ui'
 import { ShieldCheck, Plus, ScanSearch, Send } from 'lucide-react'
 
@@ -13,6 +14,16 @@ export default function ClaimsTab() {
   const [adding, setAdding] = useState(false)
   const [eligOpen, setEligOpen] = useState(false)
   const [eligForm, setEligForm] = useState({ mrn: '', insurer: 'التعاونية' })
+  const [cardPatient, setCardPatient] = useState(null)
+  const patientsRef = { current: null }
+
+  async function openPatient(c) {
+    try {
+      if (!patientsRef.current) patientsRef.current = await db.list('patients')
+      const p = (patientsRef.current || []).find((x) => (c.mrn && x.mrn === c.mrn) || x.name === c.patientName)
+      setCardPatient(p || { mrn: c.mrn || '—', name: c.patientName })
+    } catch { setCardPatient({ mrn: c.mrn || '—', name: c.patientName }) }
+  }
   const [eligResult, setEligResult] = useState(null)
   const [eligBusy, setEligBusy] = useState(false)
   const [deciding, setDeciding] = useState(null)
@@ -114,7 +125,7 @@ export default function ClaimsTab() {
           </tr></thead>
           <tbody>
             {rows.map((c) => (
-              <tr key={c.claimId} className="border-t border-primary/6">
+              <tr key={c.claimId} onClick={() => openPatient(c)} className="border-t border-primary/6 cursor-pointer hover:bg-primary/[0.02]" title="اضغط لفتح ملف المريض">
                 <Td className="font-mono text-xs">{c.claimId}</Td>
                 <Td className="font-bold text-primary">{c.patientName}</Td>
                 <Td>{c.insurer}</Td>
@@ -131,7 +142,7 @@ export default function ClaimsTab() {
                   )}
                 </Td>
                 <Td>
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                     {c.kind === 'موافقة مسبقة' && c.status === 'قيد المراجعة' && (
                       <>
                         <Btn size="sm" variant="success" onClick={() => setStatus(c, 'معتمدة')}>اعتماد</Btn>
@@ -155,6 +166,8 @@ export default function ClaimsTab() {
           </tbody>
         </TableWrap>
       </Card>
+
+      {cardPatient && <PatientCard patient={cardPatient} onClose={() => setCardPatient(null)} />}
 
       {adding && (
         <Modal title={kind === 'موافقة مسبقة' ? 'طلب موافقة مسبقة' : 'مطالبة جديدة'} onClose={() => setAdding(false)}>

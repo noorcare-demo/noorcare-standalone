@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FlaskConical, ScanLine, X } from 'lucide-react'
 import BodyMap from '../BodyMap'
+import PatientCard from '../PatientCard'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Field, Textarea, money } from '../ui'
 
@@ -14,6 +15,16 @@ export default function OrdersTab() {
   const [resultText, setResultText] = useState('')
   const [attach, setAttach] = useState(null)
   const [xray, setXray] = useState(null)
+  const [cardPatient, setCardPatient] = useState(null)
+  const patientsRef = { current: null }
+
+  async function openPatient(o) {
+    try {
+      if (!patientsRef.current) patientsRef.current = await db.list('patients')
+      const p = (patientsRef.current || []).find((x) => x.mrn === o.mrn)
+      setCardPatient(p || { mrn: o.mrn, name: o.patientName })
+    } catch { setCardPatient({ mrn: o.mrn, name: o.patientName }) }
+  }
 
   const load = () => db.list('orders').then((r) => setRows(r.sort((a, b) => b.orderNo.localeCompare(a.orderNo)))).catch(() => setRows([]))
   useEffect(() => { load() }, [])
@@ -53,7 +64,7 @@ export default function OrdersTab() {
       {filtered.length === 0 ? <Card><Empty /></Card> : (
         <div className="space-y-2">
           {filtered.map((o) => (
-            <Card key={o.orderNo} className="p-3.5">
+            <Card key={o.orderNo} className="p-3.5 cursor-pointer hover:border-primary/30 transition" onClick={() => openPatient(o)} title="اضغط لفتح ملف المريض">
               <div className="flex items-center gap-3 flex-wrap">
                 <div className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${o.type === 'معمل' ? 'bg-sky-50 text-sky-600' : 'bg-violet-50 text-violet-600'}`}>
                   {o.type === 'معمل' ? <FlaskConical size={18} /> : <ScanLine size={18} />}
@@ -66,7 +77,7 @@ export default function OrdersTab() {
                   </div>
                 </div>
                 <Badge>{o.status}</Badge>
-                <div className="flex gap-1.5">
+                <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                   {o.type === 'أشعة' && (
                     <button onClick={() => setXray(o)} title="عرض الأشعة"
                       className="flex flex-col items-center justify-center gap-0.5 w-14 rounded-lg bg-[#0b1428] border border-[#24365e] text-[#bcd2ff] hover:bg-[#142344] transition py-1.5 shadow-[inset_0_0_12px_rgba(60,100,200,0.25)]">
@@ -86,6 +97,8 @@ export default function OrdersTab() {
       )}
 
       {xray && <XrayView o={xray} onClose={() => setXray(null)} />}
+
+      {cardPatient && <PatientCard patient={cardPatient} onClose={() => setCardPatient(null)} />}
 
       {editResult && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-primary/30 backdrop-blur-sm p-4" onClick={() => setEditResult(null)}>

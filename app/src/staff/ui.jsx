@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { X, Loader2 } from 'lucide-react'
 import { fmtMoney } from '../lib/settings'
 
-export function Card({ children, className = '' }) {
-  return <div className={`bg-white rounded-2xl shadow-[0_6px_24px_-12px_rgba(14,92,79,0.25)] border border-primary/8 ${className}`}>{children}</div>
+export function Card({ children, className = '', ...rest }) {
+  return <div {...rest} className={`bg-white rounded-2xl shadow-[0_6px_24px_-12px_rgba(14,92,79,0.25)] border border-primary/8 ${className}`}>{children}</div>
 }
 
 export function Btn({ children, onClick, variant = 'primary', size = 'md', disabled, type = 'button', className = '' }) {

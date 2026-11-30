@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { db } from '../../lib/api'
+import PatientCard from '../PatientCard'
 import { Card, Btn, Badge, Empty, Spinner, useAsync, TableWrap, Th, Td } from '../ui'
 import { ListOrdered, RefreshCw, CalendarClock } from 'lucide-react'
 
@@ -9,6 +10,7 @@ export default function QueueTab() {
   const today = new Date().toISOString().slice(0, 10)
   const [date, setDate] = useState(today)
   const [tick, setTick] = useState(0)
+  const [cardPatient, setCardPatient] = useState(null)
   const { loading, data, error } = useAsync(
     () => Promise.all([db.list('visits'), db.list('docschedule')]),
     [date, tick],
@@ -19,6 +21,15 @@ export default function QueueTab() {
   const [visits, schedules] = data
   const dayVisits = visits.filter((v) => v.date === date)
   const doctors = [...new Set(dayVisits.map((v) => v.doctor))]
+  const patientsRef = { current: null }
+
+  async function openPatient(v) {
+    try {
+      if (!patientsRef.current) patientsRef.current = await db.list('patients')
+      const p = (patientsRef.current || []).find((x) => x.mrn === v.mrn)
+      setCardPatient(p || { mrn: v.mrn || '—', name: v.patientName })
+    } catch { setCardPatient({ mrn: v.mrn || '—', name: v.patientName }) }
+  }
 
   async function setStage(v, stage) {
     await db.update('visits', v.visitId, { stage })
@@ -56,7 +67,7 @@ export default function QueueTab() {
                   const isServing = v.stage === 'جاري'
                   const isDone = v.stage === 'تم'
                   return (
-                    <div key={v.visitId} className={`flex items-center gap-3 px-4 py-2.5 ${isServing ? 'bg-amber-50/60' : ''}`}>
+                    <div key={v.visitId} onClick={() => openPatient(v)} title="اضغط لفتح ملف المريض" className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-primary/[0.03] ${isServing ? 'bg-amber-50/60' : ''}`}>
                       <div className={`w-8 h-8 rounded-full grid place-items-center font-display font-black text-sm shrink-0 ${
                         isServing ? 'bg-amber-500 text-white' : isDone ? 'bg-primary/10 text-primary/40' : 'bg-primary text-white'}`}>
                         {i + 1}
@@ -68,7 +79,7 @@ export default function QueueTab() {
                       <Badge>{v.stage || 'جديد'}</Badge>
                       {!isDone && (
                         <Btn size="sm" variant={isServing ? 'success' : 'secondary'}
-                          onClick={() => setStage(v, isServing ? 'تم' : 'جاري')}>
+                          onClick={(e) => { e.stopPropagation(); setStage(v, isServing ? 'تم' : 'جاري') }}>
                           {isServing ? 'إنهاء' : 'نداء'}
                         </Btn>
                       )}
@@ -84,6 +95,8 @@ export default function QueueTab() {
           )
         })}
       </div>
+
+      {cardPatient && <PatientCard patient={cardPatient} onClose={() => setCardPatient(null)} />}
 
       <Card>
         <div className="px-4 py-3 border-b border-primary/8 font-display font-bold text-primary flex items-center gap-2">

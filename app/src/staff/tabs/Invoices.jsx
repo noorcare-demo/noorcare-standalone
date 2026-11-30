@@ -67,7 +67,7 @@ export default function InvoicesTab() {
           </tr></thead>
           <tbody>
             {filtered.map((i) => (
-              <tr key={i.id} className="border-b border-primary/5 hover:bg-primary/2">
+              <tr key={i.id} onClick={() => setView(i)} className="border-b border-primary/5 hover:bg-primary/2 cursor-pointer" title="اضغط لعرض الفاتورة">
                 <Td className="font-mono text-xs">{i.id}</Td>
                 <Td>{i.date}</Td>
                 <Td className="font-bold">{i.patientName}</Td>
@@ -81,7 +81,7 @@ export default function InvoicesTab() {
                 </Td>
                 <Td><Badge>{i.status}</Badge>{i.status === 'مدفوعة' && <div className="text-[10px] text-primary/50 mt-0.5">{i.payMethod === 'بنكي' ? `بطاقة ${i.cardBrand || ''} ****${i.cardLast4 || ''}` : 'نقدي'}</div>}</Td>
                 <Td>
-                  <div className="flex gap-1">
+                  <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                     <Btn size="sm" variant="ghost" onClick={() => setView(i)}><Printer size={13} /></Btn>
                     {i.status !== 'مدفوعة' && <Btn size="sm" variant="success" onClick={() => setPaying(i)}><Check size={13} /> تحصيل</Btn>}
                   </div>

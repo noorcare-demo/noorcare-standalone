@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronRight, ChevronLeft, Plus, Phone } from 'lucide-react'
 import { db } from '../../lib/api'
+import PatientCard from '../PatientCard'
 import { SPECIALTIES, AR_DAYS, AR_MONTHS, egyptian } from '../../data/clinic'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea } from '../ui'
 
@@ -11,6 +12,16 @@ export default function AppointmentsTab({ user }) {
   const [cursor, setCursor] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() } })
   const [selected, setSelected] = useState(() => new Date().toISOString().slice(0, 10))
   const [showNew, setShowNew] = useState(false)
+  const [cardPatient, setCardPatient] = useState(null)
+  const patientsRef = { current: null }
+
+  async function openPatient(b) {
+    try {
+      if (!patientsRef.current) patientsRef.current = await db.list('patients')
+      const p = (patientsRef.current || []).find((x) => (b.mrn && x.mrn === b.mrn) || (b.phone && x.phone === b.phone))
+      setCardPatient(p || { mrn: b.mrn || '—', name: b.name, phone: b.phone })
+    } catch { setCardPatient({ mrn: '—', name: b.name, phone: b.phone }) }
+  }
 
   const load = () => db.list('bookings').then(setRows).catch(() => setRows([]))
   useEffect(() => { load() }, [])
@@ -73,7 +84,7 @@ export default function AppointmentsTab({ user }) {
           {dayRows.length === 0 ? <Empty text="لا توجد حجوزات في هذا اليوم" /> : (
             <div className="space-y-2">
               {dayRows.map((b) => (
-                <div key={b.ref} className="flex items-center gap-3 rounded-xl border border-primary/10 px-3 py-2.5 flex-wrap">
+                <div key={b.ref} onClick={() => openPatient(b)} title="اضغط لفتح ملف المريض" className="flex items-center gap-3 rounded-xl border border-primary/10 px-3 py-2.5 flex-wrap cursor-pointer hover:border-primary/30 hover:bg-primary/[0.02] transition">
                   <div className="w-14 text-center">
                     <div className="font-bold text-primary text-sm" dir="ltr">{b.time}</div>
                     <div className="text-[10px] text-primary/50">{KIND_LABEL[b.kind] || b.kind}</div>
@@ -83,11 +94,11 @@ export default function AppointmentsTab({ user }) {
                     <div className="text-xs text-primary/60">{b.service}{b.doctor && b.doctor !== '—' ? ` · ${b.doctor}` : ''}{b.price ? ` · ${egyptian(b.price)}` : ''}</div>
                     {b.notes && <div className="text-[11px] text-primary/45 mt-0.5">{b.notes}</div>}
                   </div>
-                  <a href={`tel:${b.phone}`} className="p-2 rounded-lg bg-primary/6 text-primary hover:bg-primary/12" title={b.phone}><Phone size={14} /></a>
+                  <a href={`tel:${b.phone}`} onClick={(e) => e.stopPropagation()} className="p-2 rounded-lg bg-primary/6 text-primary hover:bg-primary/12" title={b.phone}><Phone size={14} /></a>
                   <Badge>{b.status}</Badge>
                   {b.reminder && <span title="حالة تذكير الموعد (واتساب/SMS — حالة فقط)" className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${b.reminder === 'تم الإرسال' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>تذكير: {b.reminder}</span>}
                   {user.role !== 'doctor' && (
-                    <div className="flex gap-1">
+                    <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                       {b.status === 'مؤكد' && <Btn size="sm" variant="success" onClick={() => setStatus(b.ref, 'وصل')}>وصل</Btn>}
                       {b.status !== 'ملغي' && b.status !== 'وصل' && <Btn size="sm" variant="danger" onClick={() => setStatus(b.ref, 'ملغي')}>إلغاء</Btn>}
                       {b.reminder === 'مجدول' && <Btn size="sm" variant="ghost" onClick={() => markReminder(b.ref)}>سُجل الإرسال</Btn>}
@@ -101,6 +112,7 @@ export default function AppointmentsTab({ user }) {
       </div>
 
       {showNew && <NewBooking onClose={() => setShowNew(false)} onSaved={() => { setShowNew(false); load() }} />}
+      {cardPatient && <PatientCard patient={cardPatient} onClose={() => setCardPatient(null)} />}
     </div>
   )
 }
