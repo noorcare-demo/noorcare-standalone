@@ -1,4 +1,4 @@
-// عميل واجهة الـ API المحلية — يستبدل طبقة بيانات واكا بالكامل.
+// عميل واجهة الـ API المحلية للخادم المدمج.
 async function req(method, url, body) {
   const res = await fetch(url, {
     method,
