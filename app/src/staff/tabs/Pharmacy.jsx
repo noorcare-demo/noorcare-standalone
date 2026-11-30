@@ -2,10 +2,63 @@ import { useEffect, useState } from 'react'
 import { Plus, Pencil, MinusCircle, AlertTriangle } from 'lucide-react'
 import { db } from '../../lib/api'
 import ListToolbar, { applyFilters } from '../ListToolbar'
+import { Upload } from 'lucide-react'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
 const LOW = 10
-const EMPTY_FORM = { name: '', category: 'أدوية', price: '', qty: '', expiry: '' }
+const EMPTY_FORM = { name: '', category: 'أدوية', price: '', qty: '', expiry: '', barcode: '', sku: '' }
+
+// قارئ CSV بسيط يدعم علامات التنصيص — يستورد أصناف المخزون من ملف Excel محفوظ كـ CSV
+function parseCsvText(text) {
+  const rows = []
+  let row = [], cur = '', q = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++ } else q = false } else cur += c
+    } else if (c === '"') q = true
+    else if (c === ',') { row.push(cur); cur = '' }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = '' }
+    else if (c !== '\r') cur += c
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row) }
+  return rows.filter((r) => r.some((x) => String(x).trim()))
+}
+
+const SHEET_KEYS = {
+  'الكود': 'sku', 'كود': 'sku', 'sku': 'sku', 'code': 'sku',
+  'الصنف': 'name', 'الاسم': 'name', 'اسم الصنف': 'name', 'name': 'name', 'item': 'name',
+  'الباركود': 'barcode', 'باركود': 'barcode', 'barcode': 'barcode',
+  'الفئة': 'category', 'التصنيف': 'category', 'category': 'category',
+  'السعر': 'price', 'سعر': 'price', 'price': 'price',
+  'الرصيد': 'qty', 'الكمية': 'qty', 'qty': 'qty', 'quantity': 'qty',
+  'الصلاحية': 'expiry', 'تاريخ الصلاحية': 'expiry', 'expiry': 'expiry',
+}
+
+export function parseSheet(text) {
+  const rows = parseCsvText(String(text || '').replace(/^\uFEFF/, ''))
+  if (!rows.length) return []
+  const head = rows[0].map((h) => String(h).trim().toLowerCase())
+  const mapped = head.map((h) => SHEET_KEYS[h] || SHEET_KEYS[String(h).trim()] || null)
+  const hasHeader = mapped.filter(Boolean).length >= 3
+  const body = hasHeader ? rows.slice(1) : rows
+  const cols = hasHeader ? mapped : ['sku', 'name', 'barcode', 'category', 'price', 'qty', 'expiry']
+  const out = []
+  for (const r of body) {
+    const item = { category: 'أدوية', price: 0, qty: 0 }
+    cols.forEach((key, i) => {
+      if (!key) return
+      const v = String(r[i] === undefined ? '' : r[i]).trim()
+      if (key === 'price' || key === 'qty') item[key] = Number(v.replace(/[^0-9.\-]/g, '')) || 0
+      else if (key === 'expiry') item.expiry = v
+      else item[key] = v
+    })
+    if (!item.name) continue
+    out.push(item)
+  }
+  return out
+}
+
 const CATS = ['أدوية', 'مستلزمات', 'تنفس', 'مضادات حيوية', 'مسكنات', 'أخرى']
 
 export default function PharmacyTab() {
@@ -14,6 +67,9 @@ export default function PharmacyTab() {
   const [dispense, setDispense] = useState(null)
   const [qty, setQty] = useState(1)
   const [q, setQ] = useState('')
+  const [importRows, setImportRows] = useState(null)
+  const [importMsg, setImportMsg] = useState('')
+  const [importBusy, setImportBusy] = useState(false)
   const [f, setF] = useState({})
   const [error, setError] = useState('')
 
@@ -35,7 +91,20 @@ export default function PharmacyTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-xl text-primary">الصيدلية والمخزون <span className="text-sm text-primary/50">({rows.length} صنف)</span></h2>
-        <Btn onClick={() => setEdit('new')}><Plus size={15} /> صنف جديد</Btn>
+        <div className="flex gap-2 items-center">
+          <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/5">
+            <Upload size={15} /> استيراد من Excel
+            <input type="file" accept=".csv,.txt" className="hidden" onChange={async (e) => {
+              const f = e.target.files && e.target.files[0]
+              if (!f) return
+              const text = await f.text()
+              setImportRows(parseSheet(text))
+              setImportMsg('')
+              e.target.value = ''
+            }} />
+          </label>
+          <Btn onClick={() => setEdit('new')}><Plus size={15} /> صنف جديد</Btn>
+        </div>
       </div>
 
       {low.length > 0 && (
@@ -53,16 +122,53 @@ export default function PharmacyTab() {
         exportRows={applyFilters(rows, q, f, (p) => `${p.sku || ''} ${p.name || ''} ${p.barcode || ''} ${p.category || ''}`).map((p) => [p.sku, p.name, p.category || '', p.barcode || '', p.qty, p.price, p.expiry || ''])}
       />
 
+      {importMsg && <div className="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 text-sm text-emerald-800 font-semibold">{importMsg}</div>}
+
+      {importRows && (
+        <Modal title="استيراد أصناف من Excel / CSV" onClose={() => setImportRows(null)} wide>
+          <div className="space-y-3">
+            <p className="text-xs text-primary/60 leading-relaxed">
+              الأعمدة المقروءة: الكود، اسم الصنف، الباركود، الفئة، السعر، الرصيد، تاريخ الصلاحية. الملف يكون CSV (يُصدَّر من Excel: حفظ باسم → CSV).
+              عدد الصفوف الجاهزة للاستيراد: <b>{importRows.length}</b>
+            </p>
+            <div className="max-h-64 overflow-auto">
+              <TableWrap>
+                <thead><tr className="border-b border-primary/10 bg-primary/3"><Th>الكود</Th><Th>الصنف</Th><Th>الباركود</Th><Th>الفئة</Th><Th>السعر</Th><Th>الرصيد</Th><Th>الصلاحية</Th></tr></thead>
+                <tbody>
+                  {importRows.slice(0, 40).map((r, i) => (
+                    <tr key={i} className="border-b border-primary/5"><Td className="font-mono text-xs">{r.sku || "—"}</Td><Td className="font-bold">{r.name}</Td><Td className="font-mono text-xs" dir="ltr">{r.barcode || "—"}</Td><Td>{r.category || "أدوية"}</Td><Td>{r.price}</Td><Td>{r.qty}</Td><Td>{r.expiry || "—"}</Td></tr>
+                  ))}
+                </tbody>
+              </TableWrap>
+            </div>
+            <div className="flex gap-2">
+              <Btn className="flex-1" disabled={importBusy || !importRows.length} onClick={async () => {
+                setImportBusy(true)
+                let ok = 0, fail = 0
+                for (const r of importRows) {
+                  try { await db.insert('pharmacy', r); ok++ } catch (e) { fail++ }
+                }
+                setImportBusy(false); setImportRows(null)
+                setImportMsg(`تم استيراد ${ok} صنف${fail ? ` — فشل ${fail}` : ""}`)
+                load()
+              }}>{importBusy ? "جاري الاستيراد…" : `استيراد ${importRows.length} صنف`}</Btn>
+              <Btn variant="ghost" onClick={() => setImportRows(null)}>إلغاء</Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       <Card>
         <TableWrap>
           <thead><tr className="border-b border-primary/10 bg-primary/3">
-            <Th>الكود</Th><Th>الصنف</Th><Th>الفئة</Th><Th>السعر</Th><Th>الرصيد</Th><Th>الصلاحية</Th><Th></Th>
+            <Th>الكود</Th><Th>الصنف</Th><Th>الباركود</Th><Th>الفئة</Th><Th>السعر</Th><Th>الرصيد</Th><Th>الصلاحية</Th><Th></Th>
           </tr></thead>
           <tbody>
             {applyFilters(rows, q, f, (p) => `${p.sku || ''} ${p.name || ''} ${p.barcode || ''} ${p.category || ''}`).map((p) => (
               <tr key={p.sku} className={`border-b border-primary/5 hover:bg-primary/2 ${p.qty <= LOW ? 'bg-amber-50/40' : ''}`}>
                 <Td className="font-mono text-xs">{p.sku}</Td>
                 <Td className="font-bold">{p.name}</Td>
+                <Td className="font-mono text-[11px]" dir="ltr">{p.barcode || "—"}</Td>
                 <Td>{p.category}</Td>
                 <Td>{money(p.price)}</Td>
                 <Td><span className={`font-bold ${p.qty <= LOW ? 'text-amber-700' : ''}`}>{p.qty}</span></Td>
@@ -124,6 +230,10 @@ function ItemForm({ row, onClose, onSaved }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="الفئة"><Select value={form.category} onChange={set('category')}>{CATS.map((c) => <option key={c}>{c}</option>)}</Select></Field>
           <Field label="السعر (ج.م)" required><Input type="number" min="0" value={form.price} onChange={set('price')} dir="ltr" /></Field>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="الباركود (إدخال يدوي أو ماسح)"><Input value={form.barcode || ''} onChange={set('barcode')} dir="ltr" placeholder="مثال: 6281000123456" /></Field>
+          <Field label="كود الصنف (SKU)"><Input value={form.sku || ''} onChange={set('sku')} dir="ltr" placeholder="يُولَّد تلقائياً لو فارغ" /></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="الرصيد"><Input type="number" min="0" value={form.qty} onChange={set('qty')} dir="ltr" /></Field>

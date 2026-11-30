@@ -200,6 +200,7 @@ const ACTION_ROLES = {
   'po-receive': ['admin', 'accountant'],
   'po-bill': ['admin', 'accountant'],
   'bill-pay': ['admin', 'accountant'],
+  'ticket-invoice': ['admin', 'accountant', 'hr'],
 }
 
 // ------------------------------------------------------------------ http
@@ -487,10 +488,17 @@ function journalPoBill(po) {
   ])
 }
 
-function journalBillPay(po) {
-  return postJournal('bill-pay', po.poId, `سداد مورد ${po.supName} — ${po.billId}`, po.paidDate || new Date().toISOString().slice(0, 10), [
-    { account: '2210', debit: po.billTotal, credit: 0, label: 'سداد مستحقات مورد' },
-    { account: '1110', debit: 0, credit: po.billTotal, label: 'صرف من الخزينة' },
+function journalBillPay(po, payment) {
+  const p = payment || {
+    amount: Number(po.paidAmount || po.billTotal || 0),
+    method: po.payMethod === 'بنكي' ? 'بنكي' : 'نقدي',
+    date: po.paidDate || new Date().toISOString().slice(0, 10),
+  }
+  if (!(Number(p.amount) > 0)) return null
+  const bank = p.method === 'بنكي'
+  return postJournal('bill-pay', po.poId, `سداد مورد ${po.supName} — ${po.billId} (${bank ? 'تحويل بنكي' : 'نقدي'})`, p.date, [
+    { account: '2210', debit: Number(p.amount), credit: 0, label: 'سداد مستحقات مورد' },
+    { account: bank ? '1120' : '1110', debit: 0, credit: Number(p.amount), label: bank ? 'صرف من البنك' : 'صرف من الخزينة' },
   ])
 }
 
@@ -556,8 +564,12 @@ function ensureAccounting() {
     ])
   }
   for (const po of [...(db.purchases || [])].sort((a, b) => String(a.poId).localeCompare(String(b.poId)))) {
-    if (po.billStatus === 'مفوتر' || po.billStatus === 'مدفوع') journalPoBill(po)
-    if (po.billStatus === 'مدفوع') journalBillPay(po)
+    if (['مفوتر', 'مدفوع', 'مدفوع جزئياً'].includes(po.billStatus)) journalPoBill(po)
+    if (Array.isArray(po.payments) && po.payments.length) {
+      for (const pay of po.payments) journalBillPay(po, pay)
+    } else if (po.billStatus === 'مدفوع') {
+      journalBillPay(po)
+    }
   }
   if (db.journal.length) saveDb()
 }
@@ -953,12 +965,61 @@ function runAction(name, body, user) {
   if (name === 'bill-pay') {
     const po = db.purchases.find((x) => x.poId === body.poId)
     if (!po) return [404, { error: 'أمر الشراء غير موجود' }]
-    if (po.billStatus !== 'مفوتر') return [400, { error: 'لا توجد فاتورة مفتوحة للسداد' }]
-    po.billStatus = 'مدفوع'
-    po.paidDate = new Date().toISOString().slice(0, 10)
-    journalBillPay(po)
+    if (!po.billId) return [400, { error: 'لا توجد فاتورة مورد على أمر الشراء' }]
+    if (po.billStatus === 'مدفوع') return [400, { error: 'الفاتورة مسددة بالكامل' }]
+    const total = Number(po.billTotal || 0)
+    po.payments = Array.isArray(po.payments) ? po.payments : []
+    const paidSoFar = po.payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+    const remaining = Math.round((total - paidSoFar) * 100) / 100
+    const amount = Math.round((Number(body.amount || remaining)) * 100) / 100
+    if (!(amount > 0)) return [400, { error: 'اكتب مبلغ سداد صحيح' }]
+    if (amount > remaining + 0.001) return [400, { error: `المبلغ أكبر من المتبقي (${remaining})` }]
+    const method = body.method === 'بنكي' ? 'بنكي' : 'نقدي'
+    const payment = {
+      payId: `PAY-${po.poId}-${po.payments.length + 1}`,
+      date: body.date || new Date().toISOString().slice(0, 10),
+      amount, method,
+      ref: body.ref || '',
+      by: user.name || user.username,
+      at: new Date().toISOString(),
+    }
+    po.payments.push(payment)
+    const paidNow = po.payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+    po.paidAmount = Math.round(paidNow * 100) / 100
+    po.dueAmount = Math.round((total - paidNow) * 100) / 100
+    po.billStatus = po.dueAmount <= 0.001 ? 'مدفوع' : 'مدفوع جزئياً'
+    po.paidDate = payment.date
+    journalBillPay(po, payment)
+    audit(user, 'سداد مورد', 'purchases', po.poId)
     saveDb()
     return [200, po]
+  }
+
+  // فاتورة تذكرة سفر على الشركة — تُسجل كفاتورة مدينة على الشركة (بدون ضريبة) وتُرحّل على حساب 1130
+  if (name === 'ticket-invoice') {
+    const ticket = (db.tickets || []).find((x) => x.ticketId === body.ticketId)
+    if (!ticket) return [404, { error: 'التذكرة غير موجودة' }]
+    const emp = (db.employees || []).find((e) => e.empId === ticket.empId) || {}
+    const amount = Math.round(Number(body.amount || 0) * 100) / 100
+    if (!(amount > 0)) return [400, { error: 'اكتب قيمة التذكرة' }]
+    const inv = {
+      id: '', date: body.date || new Date().toISOString().slice(0, 10),
+      mrn: ticket.empId, patientName: `شركة — تذكرة ${emp.name || ticket.empId}`,
+      visitId: null, kind: 'شركة', insurer: null,
+      lines: [{ label: `تذكرة سفر — ${emp.name || ticket.empId} (${ticket.ticketId}) ${ticket.from ? ticket.from + ' - ' + ticket.to : ''}`.trim(), qty: 1, price: amount }],
+      subtotal: amount, vat: 0, total: amount, status: 'غير مدفوعة', companyBill: true, ticketId: ticket.ticketId,
+    }
+    assignId('invoices', inv)
+    db.invoices.push(inv)
+    postJournal('invoice', inv.id, `فاتورة تذكرة سفر — ${emp.name || ticket.empId} (${ticket.ticketId})`, inv.date, [
+      { account: '1130', debit: amount, credit: 0, label: 'ذمم مدينة — الشركة (تذكرة سفر)' },
+      { account: '4040', debit: 0, credit: amount, label: 'إيراد تذاكر سفر على الشركة' },
+    ])
+    ticket.invoiceId = inv.id
+    ticket.cost = amount
+    audit(user, 'فاتورة تذكرة سفر', 'tickets', ticket.ticketId)
+    saveDb()
+    return [200, { invoice: inv, ticket }]
   }
 
   return [400, { error: 'إجراء غير معروف' }]

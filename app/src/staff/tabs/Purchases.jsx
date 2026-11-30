@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, Send, PackageCheck, FileText, CheckCircle2, Truck, Users2 } from 'lucide-react'
 import { db } from '../../lib/api'
 import ListToolbar, { applyFilters } from '../ListToolbar'
-import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Textarea, TableWrap, Th, Td, money } from '../ui'
+import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea, TableWrap, Th, Td, money } from '../ui'
 
 const PO_BADGE_NOTE = { 'مسودة': 'bg-slate-100 text-slate-600', 'مرسل': 'bg-sky-50 text-sky-700', 'مستلم جزئياً': 'bg-amber-50 text-amber-700', 'مستلم': 'bg-emerald-50 text-emerald-700', 'ملغي': 'bg-red-50 text-red-600' }
 
@@ -21,6 +21,10 @@ export default function PurchasesTab() {
   const [showSup, setShowSup] = useState(false)
   const [receive, setReceive] = useState(null)
   const [error, setError] = useState('')
+  const [paying, setPaying] = useState(null)
+  const [payForm, setPayForm] = useState({ amount: '', method: 'نقدي', date: new Date().toISOString().slice(0, 10), ref: '' })
+  const [payErr, setPayErr] = useState('')
+  const [payBusy, setPayBusy] = useState(false)
 
   const load = () => {
     Promise.all([db.list('purchases'), db.list('suppliers'), db.list('pharmacy')])
@@ -78,11 +82,59 @@ export default function PurchasesTab() {
 
       {error && <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 text-sm text-red-700 font-semibold">{error}</div>}
 
+      {paying && (
+        <Modal title={`سداد فاتورة مورد — ${paying.billId || paying.poId}`} onClose={() => setPaying(null)} wide>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="space-y-3">
+              <div className="rounded-xl bg-primary/4 p-3 text-sm space-y-1">
+                <div className="flex justify-between"><span className="text-primary/60">المورد</span><b>{paying.supName}</b></div>
+                <div className="flex justify-between"><span className="text-primary/60">إجمالي الفاتورة</span><b>{money(paying.billTotal || 0)}</b></div>
+                <div className="flex justify-between"><span className="text-primary/60">المدفوع</span><b className="text-emerald-700">{money(paying.paidAmount || 0)}</b></div>
+                <div className="flex justify-between"><span className="text-primary/60">المتبقي</span><b className="text-red-600">{money(Math.max(0, Number(paying.dueAmount != null ? paying.dueAmount : (paying.billTotal || 0) - (paying.paidAmount || 0))))}</b></div>
+              </div>
+              <Field label="مبلغ الدفعة" required><Input type="number" min="0" step="0.01" value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} dir="ltr" /></Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="طريقة السداد">
+                  <Select value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })}><option>نقدي</option><option>بنكي</option></Select>
+                </Field>
+                <Field label="تاريخ الدفعة"><Input type="date" value={payForm.date} onChange={(e) => setPayForm({ ...payForm, date: e.target.value })} dir="ltr" /></Field>
+              </div>
+              <Field label="مرجع / رقم التحويل"><Input value={payForm.ref} onChange={(e) => setPayForm({ ...payForm, ref: e.target.value })} placeholder="اختياري" /></Field>
+              {payErr && <p className="text-xs text-red-600 font-semibold">{payErr}</p>}
+              <div className="flex gap-2">
+                <Btn className="flex-1" disabled={payBusy} onClick={async () => {
+                  setPayErr(''); setPayBusy(true)
+                  try {
+                    await db.action('bill-pay', { poId: paying.poId, amount: Number(payForm.amount), method: payForm.method, date: payForm.date, ref: payForm.ref })
+                    setPaying(null); load()
+                  } catch (e) { setPayErr(e.message) } finally { setPayBusy(false) }
+                }}>تسجيل الدفعة</Btn>
+                <Btn variant="ghost" onClick={() => setPaying(null)}>إلغاء</Btn>
+              </div>
+            </div>
+            <div>
+              <h4 className="font-display font-bold text-primary text-sm mb-2">الدفعات المسجلة</h4>
+              {(paying.payments || []).length === 0 ? <p className="text-xs text-primary/40">لا توجد دفعات بعد</p> : (
+                <TableWrap>
+                  <thead><tr className="border-b border-primary/10 bg-primary/3"><Th>التاريخ</Th><Th>المبلغ</Th><Th>الطريقة</Th><Th>المرجع</Th></tr></thead>
+                  <tbody>
+                    {paying.payments.map((p) => (
+                      <tr key={p.payId} className="border-b border-primary/5"><Td>{p.date}</Td><Td className="font-bold">{money(p.amount)}</Td><Td>{p.method}</Td><Td className="text-xs">{p.ref || '—'}</Td></tr>
+                    ))}
+                  </tbody>
+                </TableWrap>
+              )}
+              <p className="text-[11px] text-primary/45 mt-2 leading-relaxed">كل دفعة تُرحّل قيداً مستقلاً: مدين حساب الموردين 2210 / دائن الخزينة أو البنك، ويُحدّث المتبقي على الفاتورة تلقائياً.</p>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {view === 'orders' ? (
         <Card>
           <TableWrap>
             <thead><tr className="border-b border-primary/10 bg-primary/3">
-              <Th>الأمر</Th><Th>التاريخ</Th><Th>المورد</Th><Th>الأصناف</Th><Th>القيمة</Th><Th>الحالة</Th><Th>فاتورة المورد</Th><Th></Th>
+              <Th>الأمر</Th><Th>التاريخ</Th><Th>المورد</Th><Th>الأصناف</Th><Th>القيمة</Th><Th>الحالة</Th><Th>فاتورة المورد</Th><Th>المدفوع / المتبقي</Th><Th></Th>
             </tr></thead>
             <tbody>
               {applyFilters(orders || [], q, f, (po) => `${po.poId || ''} ${po.supplierName || ''} ${po.supplier || ''}`).map((po) => (
@@ -95,11 +147,27 @@ export default function PurchasesTab() {
                   <Td><PoBadge>{po.status}</PoBadge></Td>
                   <Td>{po.billId ? <span className="text-xs font-bold">{po.billId} — <Badge>{po.billStatus}</Badge></span> : <span className="text-primary/40 text-xs">—</span>}</Td>
                   <Td>
+                    {po.billId ? (
+                      <div className="text-[11px] font-semibold leading-tight">
+                        <div className="text-emerald-700">مدفوع {money(po.paidAmount || 0)}</div>
+                        <div className={Number(po.dueAmount || (po.billTotal || 0) - (po.paidAmount || 0)) > 0 ? "text-red-600" : "text-primary/40"}>متبقي {money(Math.max(0, Number(po.dueAmount != null ? po.dueAmount : (po.billTotal || 0) - (po.paidAmount || 0))))}</div>
+                        {(po.payments || []).length > 0 && <div className="text-primary/40">{(po.payments || []).length} دفعة</div>}
+                      </div>
+                    ) : <span className="text-primary/40 text-xs">—</span>}
+                  </Td>
+                  <Td>
                     <div className="flex gap-1 flex-wrap">
                       {po.status === 'مسودة' && <Btn size="sm" variant="secondary" onClick={() => act('po-send', po.poId)}><Send size={13} /> إرسال</Btn>}
                       {['مرسل', 'مستلم جزئياً'].includes(po.status) && <Btn size="sm" variant="secondary" onClick={() => setReceive(po)}><PackageCheck size={13} /> استلام</Btn>}
                       {['مستلم جزئياً', 'مستلم'].includes(po.status) && !po.billId && <Btn size="sm" onClick={() => act('po-bill', po.poId)}><FileText size={13} /> فاتورة مورد</Btn>}
-                      {po.billStatus === 'مفوتر' && <Btn size="sm" variant="success" onClick={() => act('bill-pay', po.poId)}><CheckCircle2 size={13} /> سداد</Btn>}
+                      {po.billId && po.billStatus !== 'مدفوع' && (
+                        <Btn size="sm" variant="success" onClick={() => {
+                          setPayErr('')
+                          setPaying(po)
+                          const due = Number(po.dueAmount != null ? po.dueAmount : (po.billTotal || 0) - (po.paidAmount || 0))
+                          setPayForm({ amount: String(Math.max(0, due)), method: 'نقدي', date: new Date().toISOString().slice(0, 10), ref: '' })
+                        }}><CheckCircle2 size={13} /> سداد</Btn>
+                      )}
                     </div>
                   </Td>
                 </tr>

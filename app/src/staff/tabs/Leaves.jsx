@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Check, X, Plane } from 'lucide-react'
+import { Plus, Check, X, Plane, Receipt, FileText } from 'lucide-react'
 import { db } from '../../lib/api'
 import { getSettings } from '../../lib/settings'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td } from '../ui'
@@ -14,6 +14,11 @@ export default function LeavesTab() {
   const [employees, setEmployees] = useState([])
   const [view, setView] = useState('requests')
   const [showNew, setShowNew] = useState(false)
+  const [ticketInv, setTicketInv] = useState(null)
+  const [ticketForm, setTicketForm] = useState({ amount: '', date: new Date().toISOString().slice(0, 10) })
+  const [ticketErr, setTicketErr] = useState('')
+  const [ticketBusy, setTicketBusy] = useState(false)
+  const [ticketDone, setTicketDone] = useState('')
 
   const load = () => {
     Promise.all([db.list('leaves'), db.list('tickets'), db.list('employees')])
@@ -146,6 +151,10 @@ export default function LeavesTab() {
                           </>
                         )}
                         {t.status === 'معتمدة' && <Btn size="sm" variant="secondary" onClick={() => setTicket(t, 'مصروفة')}><Plane size={13} /> صرف</Btn>}
+                        {['مصروفة', 'معتمدة'].includes(t.status) && !t.invoiceId && (
+                          <Btn size="sm" variant="ghost" onClick={() => { setTicketErr(''); setTicketDone(''); setTicketInv(t); setTicketForm({ amount: '', date: new Date().toISOString().slice(0, 10) }) }}><Receipt size={13} /> فاتورة على الشركة</Btn>
+                        )}
+                        {t.invoiceId && <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1"><FileText size={12} /> {t.invoiceId}</span>}
                       </div>
                     </Td>
                   </tr>
@@ -155,6 +164,35 @@ export default function LeavesTab() {
           </TableWrap>
           {tickets.length === 0 && <Empty text="لا توجد طلبات تذاكر" />}
         </Card>
+      )}
+
+      {ticketDone && <div className="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 text-sm text-emerald-800 font-semibold">{ticketDone}</div>}
+
+      {ticketInv && (
+        <Modal title={`فاتورة تذكرة سفر على الشركة — ${ticketInv.ticketId}`} onClose={() => setTicketInv(null)}>
+          <div className="space-y-3">
+            <div className="rounded-xl bg-primary/4 p-3 text-sm space-y-1">
+              <div className="flex justify-between"><span className="text-primary/60">الموظف</span><b>{ticketInv.name} ({ticketInv.empId})</b></div>
+              <div className="flex justify-between"><span className="text-primary/60">نوع التذكرة</span><b>{ticketInv.type}</b></div>
+              <div className="flex justify-between"><span className="text-primary/60">الحالة</span><b>{ticketInv.status}</b></div>
+            </div>
+            <Field label="قيمة التذكرة (ر.س)" required><Input type="number" min="0" step="0.01" value={ticketForm.amount} onChange={(e) => setTicketForm({ ...ticketForm, amount: e.target.value })} dir="ltr" /></Field>
+            <Field label="تاريخ الفاتورة"><Input type="date" value={ticketForm.date} onChange={(e) => setTicketForm({ ...ticketForm, date: e.target.value })} dir="ltr" /></Field>
+            <p className="text-[11px] text-primary/45 leading-relaxed">تُسجل كفاتورة على الشركة (بدون ضريبة) وتُرحّل على حساب الذمم 1130 مقابل إيراد تذاكر السفر 4040، وتبقى غير مدفوعة لحين سداد الشركة.</p>
+            {ticketErr && <p className="text-xs text-red-600 font-semibold">{ticketErr}</p>}
+            <div className="flex gap-2">
+              <Btn className="flex-1" disabled={ticketBusy} onClick={async () => {
+                setTicketErr(''); setTicketBusy(true)
+                try {
+                  const res = await db.action('ticket-invoice', { ticketId: ticketInv.ticketId, amount: Number(ticketForm.amount), date: ticketForm.date })
+                  setTicketInv(null); setTicketDone(`تم إنشاء الفاتورة ${res.invoice.id} بمبلغ ${res.invoice.total} ر.س على الشركة`)
+                  load()
+                } catch (e) { setTicketErr(e.message) } finally { setTicketBusy(false) }
+              }}>إنشاء الفاتورة</Btn>
+              <Btn variant="ghost" onClick={() => setTicketInv(null)}>إلغاء</Btn>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {showNew && <NewLeave employees={employees} onClose={() => setShowNew(false)} onSaved={() => { setShowNew(false); load() }} />}
