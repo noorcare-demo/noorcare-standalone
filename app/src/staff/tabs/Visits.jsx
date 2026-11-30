@@ -5,6 +5,7 @@ import { SPECIALTIES, LAB_TESTS, RADIOLOGY_TESTS, CLINIC, egyptian } from '../..
 import BodyMap, { BODY_PARTS } from '../BodyMap'
 import { clinic } from '../../lib/clinic'
 import PatientPicker, { INSURER_OPTIONS } from '../PatientPicker'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Badge, Empty, Modal, Field, Input, Select, Textarea, money } from '../ui'
 
 const STAGES = ['جديد', 'جاري', 'تم']
@@ -14,6 +15,7 @@ export default function VisitsTab({ user }) {
   const [rows, setRows] = useState(null)
   const [open, setOpen] = useState(null) // visit row
   const [showNew, setShowNew] = useState(false)
+  const [q, setQ] = useState('')
 
   const load = () => db.list('visits').then((r) => setRows(r.sort((a, b) => b.visitId.localeCompare(a.visitId)))).catch(() => setRows([]))
   useEffect(() => { load() }, [])
@@ -32,9 +34,17 @@ export default function VisitsTab({ user }) {
         {canCreate && <Btn onClick={() => setShowNew(true)}><Plus size={15} /> زيارة جديدة</Btn>}
       </div>
 
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث باسم المريض أو رقم الملف أو الطبيب أو التشخيص"
+        exportName={`visits-${new Date().toISOString().slice(0, 10)}`} exportTitle="الزيارات الطبية"
+        exportHeaders={['الزيارة', 'التاريخ', 'المريض', 'رقم الملف', 'الطبيب', 'التخصص', 'المرحلة', 'المبلغ', 'الحالة']}
+        exportRows={applyFilters(rows, q, {}, (v) => `${v.patientName || ''} ${v.mrn || ''} ${v.visitId || ''} ${v.doctor || ''} ${v.specialty || ''} ${v.diagnosis || ''}`)
+          .map((v) => [v.visitId, v.date, v.patientName, v.mrn, v.doctor, v.specialty, v.stage, v.amount, v.status])}
+      />
+
       <div className="grid md:grid-cols-3 gap-3 items-start">
         {STAGES.map((stage) => {
-          const list = rows.filter((v) => (v.stage || 'جديد') === stage)
+          const list = applyFilters(rows, q, {}, (v) => `${v.patientName || ''} ${v.mrn || ''} ${v.visitId || ''} ${v.doctor || ''} ${v.specialty || ''} ${v.diagnosis || ''}`).filter((v) => (v.stage || 'جديد') === stage)
           return (
             <div key={stage} className="bg-primary/4 rounded-2xl p-3 min-h-[200px]">
               <div className="flex items-center justify-between mb-2 px-1">

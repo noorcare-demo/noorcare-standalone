@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, BookOpen, Landmark, Wallet2, Scale, FileText, Loader2 } from 'lucide-react'
+import { Plus, BookOpen, Landmark, Wallet2, Scale, FileText, Loader2, Download, Printer } from 'lucide-react'
 import { db } from '../../lib/api'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 import AccountingReports from './AccountingReports'
+import { clinic } from '../../lib/clinic'
+import { exportCsv, exportPdf } from '../../lib/export'
 
 const REF_LABEL = { invoice: 'فاتورة', payment: 'تحصيل', payroll: 'مرتبات', expense: 'مصروف', dispense: 'صيدلية', opening: 'قيد افتتاحي', 'po-bill': 'فاتورة مورد', 'bill-pay': 'سداد مورد' }
 const SUBTABS = [
@@ -140,7 +142,11 @@ export default function AccountingTab() {
 
       {sub === 'expenses' && (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div className="flex justify-between items-center gap-2">
+            <div className="flex gap-1.5">
+              <Btn size="sm" variant="ghost" onClick={() => exportCsv(`expenses-${new Date().toISOString().slice(0, 10)}`, ['الكود', 'التاريخ', 'البيان', 'التصنيف', 'المبلغ'], expenses.map((e) => [e.id, e.date, e.title, e.category, e.amount]))}><Download size={13} /> Excel</Btn>
+              <Btn size="sm" variant="ghost" onClick={() => exportPdf('المصروفات', ['الكود', 'التاريخ', 'البيان', 'التصنيف', 'المبلغ'], expenses.map((e) => [e.id, e.date, e.title, e.category, e.amount]), clinic(), new Date().toISOString().slice(0, 10))}><Printer size={13} /> PDF</Btn>
+            </div>
             <Btn onClick={() => setShowExp(true)}><Plus size={15} /> مصروف جديد</Btn>
           </div>
           <Card>

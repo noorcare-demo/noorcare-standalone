@@ -8,6 +8,7 @@ import QRCode from 'qrcode'
 const INSURER_COVERAGE = { 'التعاونية': 80, 'بوبا العربية': 80, 'ميدغلف': 75, 'الراجحي تكافل': 80, 'ملاذ': 70 }
 const covFor = (ins) => INSURER_COVERAGE[ins] || 80
 import { clinic } from '../../lib/clinic'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { printInvoiceWithQR } from '../../lib/print'
 import PatientPicker from '../PatientPicker'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
@@ -20,6 +21,7 @@ export default function InvoicesTab() {
   const [view, setView] = useState(null)
   const [paying, setPaying] = useState(null)
   const [filter, setFilter] = useState('الكل')
+  const [q, setQ] = useState('')
 
   const load = () => {
     db.list('invoices').then((r) => setRows(r.sort((a, b) => b.id.localeCompare(a.id)))).catch(() => setRows([]))
@@ -27,7 +29,10 @@ export default function InvoicesTab() {
   }
   useEffect(() => { load() }, [])
 
-  const filtered = useMemo(() => (rows || []).filter((i) => filter === 'الكل' || i.status === filter || i.kind === filter), [rows, filter])
+  const filtered = useMemo(() => applyFilters(
+    (rows || []).filter((i) => filter === 'الكل' || i.status === filter || i.kind === filter),
+    q, {}, (i) => `${i.id} ${i.patientName || ''} ${i.mrn || ''} ${i.visitId || ''} ${i.insurer || ''} ${i.kind || ''}`,
+  ), [rows, filter, q])
 
   if (!rows) return <Spinner />
   const uninvoiced = visits.filter((v) => !rows.some((i) => i.visitId === v.visitId))
@@ -57,6 +62,14 @@ export default function InvoicesTab() {
           <Btn variant="secondary" onClick={() => setShowDirect(true)}><FilePlus2 size={15} /> فاتورة بدون زيارة</Btn>
         </div>
       </div>
+
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث برقم الفاتورة أو اسم المريض أو رقم الملف"
+        chips={['الكل', 'مدفوعة', 'غير مدفوعة', 'نقدي', 'تأمين'].map((f) => ({ label: f, active: filter === f, onClick: () => setFilter(f) }))}
+        exportName={`invoices-${new Date().toISOString().slice(0, 10)}`} exportTitle="قائمة الفواتير"
+        exportHeaders={['الفاتورة', 'التاريخ', 'المريض', 'رقم الملف', 'النوع', 'الإجمالي', 'الحالة']}
+        exportRows={filtered.map((i) => [i.id, i.date, i.patientName, i.mrn, i.kind + (i.insurer && i.insurer !== 'نقدي' ? ' — ' + i.insurer : ''), i.total, i.status])}
+      />
 
       <div className="grid grid-cols-2 gap-3 max-w-md">
         <Card className="p-3 text-center"><div className="text-[11px] text-primary/50 font-bold">محصل (مدفوعة)</div><div className="font-display font-bold text-emerald-700 text-lg">{money(totals.paid)}</div></Card>

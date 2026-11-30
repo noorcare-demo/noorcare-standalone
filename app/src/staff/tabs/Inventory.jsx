@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Boxes, MapPin, ArrowDownLeft, ArrowUpRight, AlertTriangle } from 'lucide-react'
 import { db } from '../../lib/api'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Empty, Spinner, TableWrap, Th, Td, money } from '../ui'
 
 const LOW = 10
@@ -10,6 +11,8 @@ export default function InventoryTab() {
   const [locations, setLocations] = useState([])
   const [moves, setMoves] = useState([])
   const [view, setView] = useState('stock')
+  const [q, setQ] = useState('')
+  const [f, setF] = useState({})
 
   useEffect(() => {
     Promise.all([db.list('pharmacy'), db.list('locations'), db.list('moves')])
@@ -35,6 +38,7 @@ export default function InventoryTab() {
   }, [items, locations])
 
   if (!items || !stats) return <Spinner />
+  const shownItems = applyFilters(items, q, f, (p) => `${p.sku || ''} ${p.name || ''} ${p.barcode || ''} ${p.category || ''} ${p.location || ''}`)
 
   return (
     <div className="space-y-4">
@@ -45,6 +49,19 @@ export default function InventoryTab() {
           <button onClick={() => setView('moves')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === 'moves' ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}>حركات المخزون ({moves.length})</button>
         </div>
       </div>
+
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث بالصنف أو الكود أو الباركود"
+        filters={[{ key: 'category', options: [...new Set(items.map((p) => p.category).filter(Boolean))] }]}
+        value={f} onChange={(k, v) => (k ? setF({ ...f, [k]: v }) : setF({}))}
+        chips={[
+          { label: 'كل الأصناف', active: !f.category, onClick: () => setF({}) },
+          { label: `منخفض (${stats.low.length})`, active: false, onClick: () => setQ('') },
+        ]}
+        exportName={`inventory-${new Date().toISOString().slice(0, 10)}`} exportTitle="المخزون"
+        exportHeaders={['الكود', 'الصنف', 'الفئة', 'الباركود', 'الموقع', 'الرصيد', 'التكلفة', 'قيمة الرصيد']}
+        exportRows={shownItems.map((p) => [p.sku, p.name, p.category || '', p.barcode || '', p.location || '', p.qty, p.cost || '', (Number(p.qty || 0) * Number(p.cost || 0)).toFixed(2)])}
+      />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="p-3 text-center"><div className="text-[11px] text-primary/50 font-bold">قيمة المخزون (رصيد × تكلفة)</div><div className="font-display font-bold text-primary text-lg">{money(stats.totalValue)}</div></Card>
@@ -76,7 +93,7 @@ export default function InventoryTab() {
               <Th>الكود</Th><Th>الصنف</Th><Th>الفئة</Th><Th>الموقع / الرف</Th><Th>الرصيد المتاح</Th><Th>تكلفة الوحدة</Th><Th>سعر البيع</Th><Th>قيمة المخزون</Th>
             </tr></thead>
             <tbody>
-              {items.map((p) => (
+              {shownItems.map((p) => (
                 <tr key={p.sku} className={`border-b border-primary/5 hover:bg-primary/2 ${p.qty <= LOW ? 'bg-amber-50/40' : ''}`}>
                   <Td className="font-mono text-xs">{p.sku}</Td>
                   <Td className="font-bold">{p.name}</Td>

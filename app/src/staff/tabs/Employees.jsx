@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Pencil } from 'lucide-react'
 import { db } from '../../lib/api'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
 const EMPTY_FORM = { name: '', role: '', department: 'الإدارة', phone: '', salary: '', hireDate: '' }
@@ -9,13 +10,15 @@ export default function EmployeesTab() {
   const [rows, setRows] = useState(null)
   const [edit, setEdit] = useState(null)
   const [dept, setDept] = useState('الكل')
+  const [q, setQ] = useState('')
 
   const load = () => db.list('employees').then((r) => setRows(r.sort((a, b) => a.empId.localeCompare(b.empId)))).catch(() => setRows([]))
   useEffect(() => { load() }, [])
 
   const depts = useMemo(() => ['الكل', ...new Set((rows || []).map((e) => e.department))], [rows])
   if (!rows) return <Spinner />
-  const filtered = dept === 'الكل' ? rows : rows.filter((e) => e.department === dept)
+  const filtered = applyFilters(dept === 'الكل' ? rows : rows.filter((e) => e.department === dept), q, {},
+    (e) => `${e.empId || ''} ${e.name || ''} ${e.role || ''} ${e.department || ''} ${e.phone || ''} ${e.nationalId || ''}`)
 
   return (
     <div className="space-y-4">
@@ -28,6 +31,15 @@ export default function EmployeesTab() {
           <Btn onClick={() => setEdit('new')}><Plus size={15} /> موظف جديد</Btn>
         </div>
       </div>
+
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث بالاسم أو الكود أو الوظيفة أو الهاتف"
+        filters={[{ key: 'department', options: depts.filter((d) => d !== 'الكل') }]}
+        value={dept === 'الكل' ? {} : { department: dept }} onChange={(k, v) => (k ? setDept(v) : setDept('الكل'))}
+        exportName={`employees-${new Date().toISOString().slice(0, 10)}`} exportTitle="الموظفون"
+        exportHeaders={['الكود', 'الاسم', 'الوظيفة', 'القسم', 'الهاتف', 'المرتب الأساسي', 'تاريخ التعيين']}
+        exportRows={filtered.map((e) => [e.empId, e.name, e.role, e.department, e.phone, e.salary, e.hireDate])}
+      />
 
       <Card>
         <TableWrap>

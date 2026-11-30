@@ -6,6 +6,7 @@ import {
 import { db } from '../../lib/api'
 import { vatPct } from '../../lib/settings'
 import { clinic } from '../../lib/clinic'
+import { exportCsv as exportCsvFile, exportPdf } from '../../lib/export'
 import { computeCommissions, BASES } from '../../lib/commissions'
 import { Card, Btn, Empty, Spinner, TableWrap, Th, Td, money, Input, Select, Field } from '../ui'
 
@@ -45,6 +46,7 @@ export default function AccountingReports() {
   const [rules, setRules] = useState([])
   const [claims, setClaims] = useState([])
   const [rep, setRep] = useState('trial')
+  const [doctor, setDoctor] = useState('الكل')
   const [glAccount, setGlAccount] = useState('1110')
   const [from, setFrom] = useState('2026-11-01')
   const [to, setTo] = useState(today())
@@ -116,6 +118,14 @@ export default function AccountingReports() {
     <div className="space-y-3">
       <Card className="p-3 no-print">
         <div className="flex flex-wrap items-end gap-3">
+          {rep === 'rev' && (
+            <Field label="الطبيب">
+              <Select value={doctor} onChange={(e) => setDoctor(e.target.value)}>
+                <option>الكل</option>
+                {[...new Set(visits.map((v) => v.doctor).filter(Boolean))].map((d) => <option key={d}>{d}</option>)}
+              </Select>
+            </Field>
+          )}
           <Field label="من تاريخ"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} dir="ltr" /></Field>
           <Field label="إلى تاريخ"><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} dir="ltr" /></Field>
           <div className="flex-1" />
@@ -151,7 +161,7 @@ export default function AccountingReports() {
         {rep === 'vat' && <VatReport entries={inPeriod} invoices={invoices} from={from} to={to} money={money} />}
         {rep === 'expcat' && <ExpenseByCategory expenses={expenses} from={from} to={to} money={money} />}
         {rep === 'comm' && <DoctorCommissions invoices={invoices} visits={visits} rules={rules} from={from} to={to} money={money} />}
-        {rep === 'rev' && <RevenueBreakdown invoices={invoices} visits={visits} from={from} to={to} money={money} />}
+        {rep === 'rev' && <RevenueBreakdown invoices={invoices} visits={visits} from={from} to={to} money={money} doctor={doctor} />}
       </div>
     </div>
   )
@@ -452,9 +462,10 @@ function DoctorCommissions({ invoices, visits, rules, from, to, money }) {
   )
 }
 
-function RevenueBreakdown({ invoices, visits, from, to, money }) {
+function RevenueBreakdown({ invoices, visits, from, to, money, doctor = 'الكل' }) {
   const vatDiv = 1 + vatPct() / 100
   const visitDoctor = Object.fromEntries(visits.map((v) => [v.visitId, v]))
+  if (doctor !== 'الكل') invoices = invoices.filter((i) => i.visitId && visitDoctor[i.visitId] && visitDoctor[i.visitId].doctor === doctor)
   const byDoctor = {}, byClinic = {}, byService = {}
   for (const inv of invoices) {
     if (inv.date < from || inv.date > to) continue
@@ -487,7 +498,20 @@ function RevenueBreakdown({ invoices, visits, from, to, money }) {
     )
   }
   return (
-    <Section title="الإيرادات حسب الطبيب والعيادة والخدمة">
+    <Section title={doctor === 'الكل' ? 'الإيرادات حسب الطبيب والعيادة والخدمة' : `أداء الطبيب — ${doctor}`}>
+      {doctor !== 'الكل' && (() => {
+        const mine = visits.filter((v) => v.doctor === doctor)
+        const invCount = invoices.length
+        const total = invoices.reduce((s, i) => s + (Number(i.total) || 0) / vatDiv, 0)
+        return (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
+            <div className="rounded-xl border border-primary/10 p-2.5"><div className="text-[10px] text-primary/50 font-bold">عدد الزيارات</div><div className="font-bold text-primary">{mine.length}</div></div>
+            <div className="rounded-xl border border-primary/10 p-2.5"><div className="text-[10px] text-primary/50 font-bold">عدد الفواتير</div><div className="font-bold text-primary">{invCount}</div></div>
+            <div className="rounded-xl border border-primary/10 p-2.5"><div className="text-[10px] text-primary/50 font-bold">إيراد الطبيب (بدون ضريبة)</div><div className="font-bold text-emerald-700">{money(total)}</div></div>
+            <div className="rounded-xl border border-primary/10 p-2.5"><div className="text-[10px] text-primary/50 font-bold">متوسط الزيارة</div><div className="font-bold text-primary">{money(mine.length ? total / mine.length : 0)}</div></div>
+          </div>
+        )
+      })()}
       {table('حسب الطبيب', byDoctor)}
       {table('حسب العيادة / التخصص', byClinic)}
       {table('حسب الخدمة', byService)}

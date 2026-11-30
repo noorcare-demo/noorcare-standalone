@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { db } from '../../lib/api'
 import PatientCard from '../PatientCard'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Badge, Empty, Spinner, useAsync, TableWrap, Th, Td, Modal, Field, Input, Select, money } from '../ui'
 import { ShieldCheck, Plus, ScanSearch, Send } from 'lucide-react'
 
@@ -15,6 +16,7 @@ export default function ClaimsTab() {
   const [eligOpen, setEligOpen] = useState(false)
   const [eligForm, setEligForm] = useState({ mrn: '', insurer: 'التعاونية' })
   const [cardPatient, setCardPatient] = useState(null)
+  const [q, setQ] = useState('')
   const patientsRef = { current: null }
 
   async function openPatient(c) {
@@ -37,7 +39,8 @@ export default function ClaimsTab() {
   if (loading) return <Spinner />
   if (error) return <Empty text={error.message} />
   const [claims, insurers, patients] = data
-  const rows = claims.filter((c) => c.kind === kind).sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const rows = applyFilters(claims.filter((c) => c.kind === kind).sort((a, b) => String(b.date).localeCompare(String(a.date))), q, {},
+    (c) => `${c.claimId || ''} ${c.patientName || ''} ${c.insurer || ''} ${c.service || ''} ${c.status || ''}`)
   const pending = claims.filter((c) => c.kind === 'موافقة مسبقة' && c.status === 'قيد المراجعة').length
   // دورة التأمين: الذمم المستحقة على الشركات = حصص التأمين في الفواتير المحصلة من المرضى - ما سددته الشركات
   const claimRows = claims.filter((c) => c.kind === 'مطالبة')
@@ -118,6 +121,14 @@ export default function ClaimsTab() {
       <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-bold">
         دورة التأمين كاملة بمحاكاة واضحة: حصة المريض تُحصَّل عند الدفع، وحصة الشركة تتحول لمطالبة (نفيس) ثم قرار الشركة (اعتماد/جزئي/رفض) ثم تسجيل التحويل البنكي الذي يسدد الذمة في حساب 1130 تلقائياً.
       </div>
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث برقم المطالبة أو اسم المريض أو الشركة"
+        chips={[{ label: "موافقة مسبقة", active: kind === "موافقة مسبقة", onClick: () => setKind("موافقة مسبقة") }, { label: "مطالبة", active: kind === "مطالبة", onClick: () => setKind("مطالبة") }]}
+        exportName={`claims-${kind}`} exportTitle={`${kind}`}
+        exportHeaders={['الرقم', 'المريض', 'شركة التأمين', 'الخدمة', 'المبلغ', 'التاريخ', 'الحالة']}
+        exportRows={rows.map((c) => [c.claimId, c.patientName, c.insurer, c.service, c.amount, c.date, c.status])}
+      />
+
       <Card>
         <TableWrap>
           <thead><tr>

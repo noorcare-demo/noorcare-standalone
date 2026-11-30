@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FlaskConical, ScanLine, X } from 'lucide-react'
 import BodyMap from '../BodyMap'
 import PatientCard from '../PatientCard'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Field, Textarea, money } from '../ui'
 
@@ -11,6 +12,7 @@ const NEXT = { 'تم الطلب': 'استلام الفني', 'مع الفني': 
 export default function OrdersTab() {
   const [rows, setRows] = useState(null)
   const [filter, setFilter] = useState('الكل')
+  const [q, setQ] = useState('')
   const [editResult, setEditResult] = useState(null)
   const [resultText, setResultText] = useState('')
   const [attach, setAttach] = useState(null)
@@ -30,7 +32,8 @@ export default function OrdersTab() {
   useEffect(() => { load() }, [])
 
   if (!rows) return <Spinner />
-  const filtered = filter === 'الكل' ? rows : rows.filter((o) => o.status === filter)
+  const filtered = applyFilters(filter === 'الكل' ? rows : rows.filter((o) => o.status === filter), q, {},
+    (o) => `${o.orderNo} ${o.patientName || ''} ${o.mrn || ''} ${o.test || ''} ${o.type || ''} ${o.bodyPart || ''}`)
 
   async function advance(o) {
     await db.action('order-advance', { orderNo: o.orderNo })
@@ -60,6 +63,14 @@ export default function OrdersTab() {
           ))}
         </div>
       </div>
+
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث برقم الطلب أو اسم المريض أو الفحص"
+        chips={['الكل', ...FLOW].map((s) => ({ label: s, active: filter === s, onClick: () => setFilter(s) }))}
+        exportName={`orders-${new Date().toISOString().slice(0, 10)}`} exportTitle="طلبات التحاليل والأشعة"
+        exportHeaders={['الطلب', 'المريض', 'رقم الملف', 'النوع', 'الفحص', 'الحالة', 'النتيجة', 'السعر']}
+        exportRows={filtered.map((o) => [o.orderNo, o.patientName, o.mrn, o.type, o.test, o.status, o.result || '', o.price])}
+      />
 
       {filtered.length === 0 ? <Card><Empty /></Card> : (
         <div className="space-y-2">

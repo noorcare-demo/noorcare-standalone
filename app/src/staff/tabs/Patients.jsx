@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Pencil, Search, FileText } from 'lucide-react'
 import PatientCard from '../PatientCard'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea, TableWrap, Th, Td, money } from '../ui'
 
@@ -11,26 +12,40 @@ export default function PatientsTab({ user }) {
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState(null) // null | 'new' | row
   const [card, setCard] = useState(null) // patient row for the medical file
+  const [f, setF] = useState({})
 
   const load = () => db.list('patients').then((r) => setRows(r.sort((a, b) => a.mrn.localeCompare(b.mrn)))).catch(() => setRows([]))
   useEffect(() => { load() }, [])
 
   if (!rows) return <Spinner />
   const canEdit = user.role !== 'doctor'
-  const filtered = rows.filter((p) => !q || p.name.includes(q) || p.mrn.includes(q) || (p.phone || '').includes(q) || (p.nationalId || '').includes(q))
+  const filtered = applyFilters(rows, q, f, (p) => `${p.name || ''} ${p.mrn || ''} ${p.phone || ''} ${p.nationalId || ''} ${p.insurer || ''}`)
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-xl text-primary">المرضى <span className="text-sm text-primary/50">({rows.length})</span></h2>
         <div className="flex gap-2 items-center">
-          <div className="relative">
-            <Search size={14} className="absolute top-1/2 -translate-y-1/2 start-3 text-primary/40" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم أو الكود أو الهاتف" className="ps-8 w-64" />
-          </div>
           {canEdit && <Btn onClick={() => setEdit('new')}><Plus size={15} /> مريض جديد</Btn>}
         </div>
       </div>
+
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث بالاسم أو رقم الملف أو الهاتف أو الهوية"
+        filters={[
+          { key: 'insurer', options: ['نقدي', 'التعاونية', 'بوبا العربية', 'ميدغلف', 'الراجحي تكافل', 'ملاذ'] },
+          { key: 'gender', options: ['أنثى', 'ذكر'] },
+        ]}
+        value={f} onChange={(k, v) => (k ? setF({ ...f, [k]: v }) : setF({}))}
+        chips={[
+          { label: 'كل المرضى', active: !f.insurer && !f.gender, onClick: () => setF({}) },
+          { label: 'نقدي', active: f.insurer === 'نقدي', onClick: () => setF({ ...f, insurer: 'نقدي' }) },
+          { label: 'تأمين التعاونية', active: f.insurer === 'التعاونية', onClick: () => setF({ ...f, insurer: 'التعاونية' }) },
+        ]}
+        exportName={`patients-${new Date().toISOString().slice(0, 10)}`} exportTitle="قائمة المرضى"
+        exportHeaders={['رقم الملف', 'الاسم', 'الهاتف', 'الهوية', 'النوع', 'السن', 'التأمين']}
+        exportRows={filtered.map((p) => [p.mrn, p.name, p.phone, p.nationalId || '', p.gender || '', p.age ?? '', p.insurer || 'نقدي'])}
+      />
 
       <Card>
         <TableWrap>

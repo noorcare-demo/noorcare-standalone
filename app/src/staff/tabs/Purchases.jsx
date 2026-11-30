@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Send, PackageCheck, FileText, CheckCircle2, Truck, Users2 } from 'lucide-react'
 import { db } from '../../lib/api'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Textarea, TableWrap, Th, Td, money } from '../ui'
 
 const PO_BADGE_NOTE = { 'مسودة': 'bg-slate-100 text-slate-600', 'مرسل': 'bg-sky-50 text-sky-700', 'مستلم جزئياً': 'bg-amber-50 text-amber-700', 'مستلم': 'bg-emerald-50 text-emerald-700', 'ملغي': 'bg-red-50 text-red-600' }
@@ -11,6 +12,8 @@ export function PoBadge({ children }) {
 
 export default function PurchasesTab() {
   const [view, setView] = useState('orders')
+  const [q, setQ] = useState('')
+  const [f, setF] = useState({})
   const [orders, setOrders] = useState(null)
   const [suppliers, setSuppliers] = useState([])
   const [pharmacy, setPharmacy] = useState([])
@@ -56,6 +59,18 @@ export default function PurchasesTab() {
         </div>
       </div>
 
+      <ListToolbar
+        q={q} setQ={setQ} placeholder={view === 'orders' ? 'ابحث برقم الأمر أو المورد' : 'ابحث باسم المورد أو الهاتف'}
+        filters={view === 'orders' ? [{ key: 'billStatus', options: ['مفوتر', 'غير مفوتر', 'مدفوع'] }] : []}
+        value={f} onChange={(k, v) => (k ? setF({ ...f, [k]: v }) : setF({}))}
+        exportName={`${view}-${new Date().toISOString().slice(0, 10)}`}
+        exportTitle={view === 'orders' ? 'أوامر الشراء' : 'الموردون'}
+        exportHeaders={view === 'orders' ? ['الأمر', 'التاريخ', 'المورد', 'القيمة', 'الحالة', 'فاتورة المورد'] : ['المورد', 'الهاتف', 'البريد', 'ملاحظات']}
+        exportRows={view === 'orders'
+          ? applyFilters(orders || [], q, f, (po) => `${po.poId || ''} ${po.supplierName || ''} ${po.supplier || ''}`).map((po) => [po.poId, po.date, po.supplierName || po.supplier || '', po.total || po.billTotal || '', po.status || '', po.billStatus || ''])
+          : applyFilters(suppliers || [], q, {}, (s) => `${s.name || ''} ${s.phone || ''} ${s.email || ''}`).map((s) => [s.name, s.phone || '', s.email || '', s.notes || ''])}
+      />
+
       <div className="grid grid-cols-2 gap-3 max-w-md">
         <Card className="p-3 text-center"><div className="text-[11px] text-primary/50 font-bold">مستحق للموردين (فواتير مفتوحة)</div><div className="font-display font-bold text-amber-700 text-lg">{money(openBills)}</div></Card>
         <Card className="p-3 text-center"><div className="text-[11px] text-primary/50 font-bold">إجمالي مشتريات مفوترة</div><div className="font-display font-bold text-primary text-lg">{money(monthSpend)}</div></Card>
@@ -70,7 +85,7 @@ export default function PurchasesTab() {
               <Th>الأمر</Th><Th>التاريخ</Th><Th>المورد</Th><Th>الأصناف</Th><Th>القيمة</Th><Th>الحالة</Th><Th>فاتورة المورد</Th><Th></Th>
             </tr></thead>
             <tbody>
-              {orders.map((po) => (
+              {applyFilters(orders || [], q, f, (po) => `${po.poId || ''} ${po.supplierName || ''} ${po.supplier || ''}`).map((po) => (
                 <tr key={po.poId} className="border-b border-primary/5 hover:bg-primary/2 align-middle">
                   <Td className="font-mono text-xs font-bold">{po.poId}</Td>
                   <Td dir="ltr" className="text-start">{po.date}</Td>
@@ -100,7 +115,7 @@ export default function PurchasesTab() {
               <Th>الكود</Th><Th>المورد</Th><Th>الفئة</Th><Th>التليفون</Th><Th>البريد</Th><Th>ملاحظات</Th>
             </tr></thead>
             <tbody>
-              {suppliers.map((s) => (
+              {applyFilters(suppliers || [], q, {}, (s) => `${s.name || ''} ${s.phone || ''} ${s.email || ''}`).map((s) => (
                 <tr key={s.supId} className="border-b border-primary/5 hover:bg-primary/2">
                   <Td className="font-mono text-xs">{s.supId}</Td>
                   <Td className="font-bold">{s.name}</Td>

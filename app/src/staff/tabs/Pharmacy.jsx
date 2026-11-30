@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Pencil, MinusCircle, AlertTriangle } from 'lucide-react'
 import { db } from '../../lib/api'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
 const LOW = 10
@@ -12,6 +13,8 @@ export default function PharmacyTab() {
   const [edit, setEdit] = useState(null)
   const [dispense, setDispense] = useState(null)
   const [qty, setQty] = useState(1)
+  const [q, setQ] = useState('')
+  const [f, setF] = useState({})
   const [error, setError] = useState('')
 
   const load = () => db.list('pharmacy').then((r) => setRows(r.sort((a, b) => a.sku.localeCompare(b.sku)))).catch(() => setRows([]))
@@ -41,13 +44,22 @@ export default function PharmacyTab() {
         </div>
       )}
 
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث بالصنف أو الكود أو الباركود"
+        filters={[{ key: 'category', options: [...new Set(rows.map((p) => p.category).filter(Boolean))] }]}
+        value={f} onChange={(k, v) => (k ? setF({ ...f, [k]: v }) : setF({}))}
+        exportName={`pharmacy-${new Date().toISOString().slice(0, 10)}`} exportTitle="الصيدلية"
+        exportHeaders={['الكود', 'الصنف', 'الفئة', 'الباركود', 'الرصيد', 'السعر', 'الصلاحية']}
+        exportRows={applyFilters(rows, q, f, (p) => `${p.sku || ''} ${p.name || ''} ${p.barcode || ''} ${p.category || ''}`).map((p) => [p.sku, p.name, p.category || '', p.barcode || '', p.qty, p.price, p.expiry || ''])}
+      />
+
       <Card>
         <TableWrap>
           <thead><tr className="border-b border-primary/10 bg-primary/3">
             <Th>الكود</Th><Th>الصنف</Th><Th>الفئة</Th><Th>السعر</Th><Th>الرصيد</Th><Th>الصلاحية</Th><Th></Th>
           </tr></thead>
           <tbody>
-            {rows.map((p) => (
+            {applyFilters(rows, q, f, (p) => `${p.sku || ''} ${p.name || ''} ${p.barcode || ''} ${p.category || ''}`).map((p) => (
               <tr key={p.sku} className={`border-b border-primary/5 hover:bg-primary/2 ${p.qty <= LOW ? 'bg-amber-50/40' : ''}`}>
                 <Td className="font-mono text-xs">{p.sku}</Td>
                 <Td className="font-bold">{p.name}</Td>

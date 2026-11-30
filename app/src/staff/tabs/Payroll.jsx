@@ -3,12 +3,14 @@ import { Play, Eye } from 'lucide-react'
 import { db } from '../../lib/api'
 import { computeCommissions } from '../../lib/commissions'
 import { getSettings } from '../../lib/settings'
+import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Empty, Spinner, Modal, TableWrap, Th, Td, money } from '../ui'
 
 export default function PayrollTab() {
   const [rows, setRows] = useState(null)
   const [commDue, setCommDue] = useState(null)
   const [month, setMonth] = useState(null)
+  const [q, setQ] = useState('')
   const [view, setView] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -30,7 +32,7 @@ export default function PayrollTab() {
   useEffect(() => { if (!month && months.length) setMonth(months[0]) }, [months, month])
 
   if (!rows) return <Spinner />
-  const slips = rows.filter((p) => p.month === month)
+  const slips = applyFilters(rows.filter((p) => p.month === month), q, {}, (p) => `${p.empId || ''} ${p.name || ''}`)
   const sum = (f) => slips.reduce((s, p) => s + (p[f] || 0), 0)
   const employerCost = sum('gross') + sum('gosiEmployer')
   const nextMonth = defaultNextMonth()
@@ -66,6 +68,13 @@ export default function PayrollTab() {
         </div>
       </div>
       {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
+
+      <ListToolbar
+        q={q} setQ={setQ} placeholder="ابحث باسم الموظف أو الكود"
+        exportName={`payroll-${month || ''}`} exportTitle={`مسير مرتبات ${month || ''}`}
+        exportHeaders={['القسيمة', 'الكود', 'الاسم', 'الأساسي', 'البدلات', 'الإجمالي', 'التأمينات (الموظف)', 'الخصومات', 'الصافي', 'حصة المنشأة']}
+        exportRows={slips.map((p) => [p.payslipId, p.empId, p.name, p.basic, p.allowance, p.gross, p.gosiEmp, p.deduction, p.net, p.gosiEmployer])}
+      />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Card className="p-3 text-center"><div className="text-[11px] text-primary/50 font-bold">إجمالي المستحق (Gross)</div><div className="font-display font-bold text-primary text-lg">{money(sum('gross'))}</div></Card>

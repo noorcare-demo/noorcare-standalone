@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronRight, ChevronLeft, Plus, Phone } from 'lucide-react'
 import { db } from '../../lib/api'
 import PatientCard from '../PatientCard'
+import ListToolbar from '../ListToolbar'
 import { SPECIALTIES, AR_DAYS, AR_MONTHS, egyptian } from '../../data/clinic'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea } from '../ui'
 
@@ -13,6 +14,7 @@ export default function AppointmentsTab({ user }) {
   const [selected, setSelected] = useState(() => new Date().toISOString().slice(0, 10))
   const [showNew, setShowNew] = useState(false)
   const [cardPatient, setCardPatient] = useState(null)
+  const [q, setQ] = useState('')
   const patientsRef = { current: null }
 
   async function openPatient(b) {
@@ -87,9 +89,18 @@ export default function AppointmentsTab({ user }) {
 
         <Card className="p-4">
           <h3 className="font-display font-bold text-primary mb-3">حجوزات يوم {selected}</h3>
+          <div className="mb-3">
+            <ListToolbar
+              q={q} setQ={setQ} placeholder="ابحث باسم المريض أو الجوال أو رقم الحجز"
+              exportName={`bookings-${selected}`} exportTitle={`حجوزات ${selected}`}
+              exportHeaders={['الحجز', 'المريض', 'الجوال', 'التاريخ', 'الوقت', 'العيادة', 'الطبيب', 'الحالة']}
+              exportRows={dayRows.filter((b) => !q || `${b.name} ${b.phone} ${b.ref} ${b.doctor || ''}`.includes(q))
+                .map((b) => [b.ref, b.name, b.phone, b.date, b.time, b.clinic || b.specialty || '', b.doctor || '', b.status])}
+            />
+          </div>
           {dayRows.length === 0 ? <Empty text="لا توجد حجوزات في هذا اليوم" /> : (
             <div className="space-y-2">
-              {dayRows.map((b) => (
+              {dayRows.filter((b) => !q || `${b.name} ${b.phone} ${b.ref} ${b.doctor || ''}`.includes(q)).map((b) => (
                 <div key={b.ref} onClick={() => openPatient(b)} title="اضغط لفتح ملف المريض" className="flex items-center gap-3 rounded-xl border border-primary/10 px-3 py-2.5 flex-wrap cursor-pointer hover:border-primary/30 hover:bg-primary/[0.02] transition">
                   <div className="w-14 text-center">
                     <div className="font-bold text-primary text-sm" dir="ltr">{b.time}</div>
