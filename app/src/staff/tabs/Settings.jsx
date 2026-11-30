@@ -3,6 +3,7 @@ import { Save, Building2, Landmark, Blocks } from 'lucide-react'
 import { db } from '../../lib/api'
 import { applySettings } from '../../lib/settings'
 import { Card, Btn, Field, Input, Select, Spinner } from '../ui'
+import { can } from '../../lib/session'
 
 const MODULE_LABELS = {
   queue: 'الجدولة ودور الانتظار',
