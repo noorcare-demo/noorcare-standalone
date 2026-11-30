@@ -262,8 +262,23 @@ function defaultRolePerms(roleId) {
   return perms
 }
 
+// أدوار جاهزة تُضاف تلقائياً (يمكن للأدمن تعديل صلاحياتها لاحقاً)
+const PRESET_ROLES = [
+  {
+    id: 'viewer', name: 'مشاهد (عرض فقط)',
+    perms: () => Object.fromEntries(PERM_PAGES.map(([pid]) => [pid, {
+      view: true, add: false, edit: false, del: false, export: false, print: false, approve: false, pay: false,
+    }])),
+  },
+]
+
 function ensureRoles() {
   if (!Array.isArray(db.roles)) db.roles = []
+  for (const preset of PRESET_ROLES) {
+    if (!db.roles.some((r) => r.id === preset.id)) {
+      db.roles.push({ id: preset.id, name: preset.name, system: true, preset: true, perms: preset.perms() })
+    }
+  }
   if (!db.roles.some((r) => r.id === 'admin')) {
     db.roles.unshift({ id: 'admin', name: ROLE_NAMES.admin, system: true, perms: { '*': { ...ALL_ON } } })
   }
