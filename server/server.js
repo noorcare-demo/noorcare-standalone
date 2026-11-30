@@ -184,6 +184,7 @@ function can(user, collection, write) {
 
 // actions only admin/reception/doctor may call, with their own checks
 const ACTION_ROLES = {
+  'booking-arrive': ['admin', 'reception'],
   'dispense': ['admin', 'reception'],
   'payroll-run': ['admin'],
   'order-advance': ['admin', 'doctor'],
@@ -281,8 +282,28 @@ function notify(mrn, channel, step, text, ref) {
 
 function notifyBooking(b) {
   const p = db.patients.find((x) => digits(x.phone) === digits(b.phone)) || {}
-  notify(p.mrn || '', 'واتساب', 'تأكيد الحجز',
-    `مرحباً ${b.name}، تم تأكيد حجزك في مجمع النور الطبي — ${b.clinic || ''}${b.doctor ? ' مع ' + b.doctor : ''} يوم ${b.date} الساعة ${b.time}. رقم حجزك ${b.ref}.`, b.ref)
+  notify(p.mrn || b.mrn || '', 'واتساب', 'تأكيد الحجز',
+    `مرحباً ${b.name}، تم تأكيد حجزك في مجمع النور الطبي — ${b.clinic || b.service || ''}${b.doctor && b.doctor !== '—' ? ' مع ' + b.doctor : ''} يوم ${b.date} الساعة ${b.time}. رقم حجزك ${b.ref}.`, b.ref)
+}
+
+// يربط الحجز بملف مريض قائم بنفس رقم الجوال، أو ينشئ ملفاً مبدئياً — حتى يظهر حجز الموقع في قائمة المرضى وملف المريض
+function ensureBookingPatient(b, user) {
+  let p = null
+  if (b.mrn) p = db.patients.find((x) => x.mrn === b.mrn) || null
+  if (!p && digits(b.phone)) p = db.patients.find((x) => digits(x.phone) === digits(b.phone)) || null
+  if (!p && b.name && digits(b.phone)) {
+    p = {
+      mrn: '', name: b.name, phone: b.phone,
+      nationalId: b.nationalId || '', gender: '', age: null,
+      insurer: 'نقدي', notes: 'أُنشئ تلقائياً من حجز',
+      createdAt: new Date().toISOString(),
+    }
+    assignId('patients', p)
+    db.patients.push(p)
+    audit(user, 'إضافة (ملف تلقائي من حجز)', 'patients', p.mrn)
+  }
+  if (p && !b.mrn) b.mrn = p.mrn
+  return p
 }
 
 function notifyReminder(b) {
@@ -541,6 +562,49 @@ function ensureAccounting() {
 const ORDER_FLOW = ['تم الطلب', 'مع الفني', 'جاري التنفيذ', 'النتيجة جاهزة', 'تمت الطباعة', 'تم التسليم للمريض']
 
 function runAction(name, body, user) {
+  if (name === 'booking-arrive') {
+    const b = db.bookings.find((x) => x.ref === body.ref)
+    if (!b) return [404, { error: 'الحجز غير موجود' }]
+    b.status = 'وصل'
+    const p = ensureBookingPatient(b, user)
+    const today = new Date().toISOString().slice(0, 10)
+    const isRad = b.kind === 'radiology' || b.kind === 'أشعة'
+    const isLab = b.kind === 'lab' || b.kind === 'تحاليل'
+    if (isLab || isRad) {
+      const dupO = db.orders.find((x) => x.bookingRef === b.ref)
+      if (dupO) { saveDb(); return [200, { ok: true, orderNo: dupO.orderNo, status: b.status, duplicate: true }] }
+      const o = {
+        type: isRad ? 'أشعة' : 'معمل', test: b.service || '', bodyPart: '',
+        mrn: p ? p.mrn : '', patientName: b.name, visitId: null, bookingRef: b.ref,
+        date: today, price: Number(b.price) || 0, status: 'تم الطلب', result: '',
+        createdAt: new Date().toISOString(),
+      }
+      assignId('orders', o)
+      db.orders.push(o)
+      saveDb()
+      return [200, { ok: true, orderNo: o.orderNo, status: b.status }]
+    }
+    const dupV = db.visits.find((x) => x.bookingRef === b.ref)
+    if (dupV) { saveDb(); return [200, { ok: true, visitId: dupV.visitId, status: b.status, duplicate: true }] }
+    const v = {
+      mrn: p ? p.mrn : '', patientName: b.name,
+      doctor: b.doctor && b.doctor !== '—' ? b.doctor : '—',
+      specialty: String(b.service || '').replace(/^عيادة\s*/, ''),
+      date: today, stage: 'جديد', bookingRef: b.ref,
+      vitals: { bp: '', pulse: '', temp: '', weight: '' },
+      complaint: b.notes || '', diagnosis: '', prescription: '', followUp: '',
+      payment: p && p.insurer && p.insurer !== 'نقدي' ? 'تأمين' : 'نقدي',
+      insurer: p && p.insurer && p.insurer !== 'نقدي' ? p.insurer : null,
+      amount: Number(b.price) || 0, status: 'غير مدفوع', orders: [],
+      createdAt: new Date().toISOString(),
+    }
+    assignId('visits', v)
+    db.visits.push(v)
+    if (v.mrn) notifyCheckin(v)
+    saveDb()
+    return [200, { ok: true, visitId: v.visitId, status: b.status }]
+  }
+
   if (name === 'order-advance') {
     const o = db.orders.find((x) => x.orderNo === body.orderNo)
     if (!o) return [404, { error: 'الطلب غير موجود' }]
@@ -1045,7 +1109,7 @@ async function handleApi(req, res, url) {
     if (collection === 'messages') row.read = false
     assignId(collection, row)
     db[collection].push(row)
-    if (collection === 'bookings') notifyBooking(row)
+    if (collection === 'bookings') { ensureBookingPatient(row, user); notifyBooking(row) }
     audit(user, 'إضافة (من الموقع)', collection, rowId(collection, row))
     saveDb()
     return send(res, 200, row)
@@ -1142,7 +1206,7 @@ async function handleApi(req, res, url) {
       db[collection].push(row)
       if (collection === 'invoices') journalInvoice(row)
       if (collection === 'expenses') journalExpense(row)
-      if (collection === 'bookings') notifyBooking(row)
+      if (collection === 'bookings') { ensureBookingPatient(row, user); notifyBooking(row) }
       if (collection === 'visits') notifyCheckin(row)
       audit(user, 'إضافة', collection, rowId(collection, row))
       saveDb()
