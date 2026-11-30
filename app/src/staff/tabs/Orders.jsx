@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { FlaskConical, ScanLine } from 'lucide-react'
+import { FlaskConical, ScanLine, X } from 'lucide-react'
+import BodyMap from '../BodyMap'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Field, Textarea, money } from '../ui'
 
@@ -12,6 +13,7 @@ export default function OrdersTab() {
   const [editResult, setEditResult] = useState(null)
   const [resultText, setResultText] = useState('')
   const [attach, setAttach] = useState(null)
+  const [xray, setXray] = useState(null)
 
   const load = () => db.list('orders').then((r) => setRows(r.sort((a, b) => b.orderNo.localeCompare(a.orderNo)))).catch(() => setRows([]))
   useEffect(() => { load() }, [])
@@ -65,6 +67,13 @@ export default function OrdersTab() {
                 </div>
                 <Badge>{o.status}</Badge>
                 <div className="flex gap-1.5">
+                  {o.type === 'أشعة' && (
+                    <button onClick={() => setXray(o)} title="عرض الأشعة"
+                      className="flex flex-col items-center justify-center gap-0.5 w-14 rounded-lg bg-[#0b1428] border border-[#24365e] text-[#bcd2ff] hover:bg-[#142344] transition py-1.5 shadow-[inset_0_0_12px_rgba(60,100,200,0.25)]">
+                      <ScanLine size={13} />
+                      <span className="text-[9px] font-bold leading-none">عرض الأشعة</span>
+                    </button>
+                  )}
                   <Btn size="sm" variant="ghost" onClick={() => { setEditResult(o); setResultText(o.result || ''); setAttach(null) }}>النتيجة</Btn>
                   {o.attachmentData && <a href={o.attachmentData} target="_blank" rel="noreferrer" className="px-2 py-1.5 rounded-lg bg-secondary/15 text-secondary text-[11px] font-bold hover:bg-secondary/25">المرفق</a>}
                   {o.status !== 'تم التسليم للمريض' && <Btn size="sm" onClick={() => advance(o)}>{NEXT[o.status] || 'التالي'}</Btn>}
@@ -75,6 +84,8 @@ export default function OrdersTab() {
           ))}
         </div>
       )}
+
+      {xray && <XrayView o={xray} onClose={() => setXray(null)} />}
 
       {editResult && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-primary/30 backdrop-blur-sm p-4" onClick={() => setEditResult(null)}>
@@ -100,6 +111,49 @@ export default function OrdersTab() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+
+function XrayView({ o, onClose }) {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/85 backdrop-blur-sm p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-2xl overflow-hidden bg-[#070d1a] text-[#cfe0ff] shadow-2xl border border-[#1c2a4a]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between px-4 pt-3 pb-2 font-mono text-[10px] leading-relaxed">
+          <div>
+            <div className="font-bold text-[#e8f1ff] text-xs">{o.patientName}</div>
+            <div className="text-[#7f9cd8]">{o.mrn}</div>
+          </div>
+          <div className="text-center">
+            <div className="font-bold text-[#e8f1ff] text-xs">{o.test}</div>
+            {o.bodyPart && <div className="text-[#7f9cd8]">{o.bodyPart}</div>}
+          </div>
+          <div className="text-left">
+            <div>{o.date}</div>
+            <div className="text-[#7f9cd8]">{o.orderNo}</div>
+          </div>
+        </div>
+        <div className="relative mx-4 rounded-xl border border-[#1c2a4a] overflow-hidden"
+          style={{ background: 'radial-gradient(ellipse at 50% 40%, #101c38 0%, #060b18 70%)' }}>
+          {o.attachmentData ? (
+            <img src={o.attachmentData} alt="فيلم الأشعة" className="w-full max-h-[380px] object-contain"
+              style={{ filter: 'invert(0.92) grayscale(1) contrast(1.2) brightness(0.95)' }} />
+          ) : (
+            <BodyMap value={o.bodyPart} xray height={360} />
+          )}
+          <div className="absolute top-2 start-2 font-mono text-[9px] text-[#5d7bb8]">NOOR IMAGING — SIM</div>
+          <div className="absolute bottom-2 end-2 font-mono text-[9px] text-[#5d7bb8]" dir="ltr">{o.orderNo}</div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-[10px] font-bold text-[#7f9cd8] mb-1">تقرير الأشعة</div>
+          <p className="text-sm leading-relaxed">{o.result || 'لم تُسجل النتيجة بعد'}</p>
+          <div className="flex items-center justify-between mt-3">
+            <span className="text-[9px] text-[#5d7bb8] font-mono">عرض محاكى — لغرض العرض التجريبي</span>
+            <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-[#9db6e8]"><X size={16} /></button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

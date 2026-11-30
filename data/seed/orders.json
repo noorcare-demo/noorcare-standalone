@@ -17,7 +17,7 @@
   "orderNo": "RAD-0003",
   "type": "أشعة",
   "test": "إيكو على القلب",
-  "bodyPart": "",
+  "bodyPart": "الصدر",
   "mrn": "MRN-1012",
   "patientName": "طارق مسعود",
   "visitId": null,

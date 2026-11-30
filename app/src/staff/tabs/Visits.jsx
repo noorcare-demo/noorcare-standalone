@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, Printer, FlaskConical, ScanLine, Trash2 } from 'lucide-react'
 import { db } from '../../lib/api'
 import { SPECIALTIES, LAB_TESTS, RADIOLOGY_TESTS, CLINIC, egyptian } from '../../data/clinic'
+import BodyMap, { BODY_PARTS } from '../BodyMap'
 import { Card, Btn, Badge, Empty, Modal, Field, Input, Select, Textarea, money } from '../ui'
 
 const STAGES = ['جديد', 'جاري', 'تم']
-const BODY_PARTS = ['الصدر', 'البطن والحوض', 'الرأس', 'العمود الفقري', 'الحوض', 'الكتف', 'الذراع', 'الساق', 'الركبة', 'أخرى']
+
 
 export default function VisitsTab({ user }) {
   const [rows, setRows] = useState(null)
@@ -277,10 +278,12 @@ function NewOrder({ onAdd }) {
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState('معمل')
   const [testIdx, setTestIdx] = useState(0)
-  const [bodyPart, setBodyPart] = useState(BODY_PARTS[0])
+  const [bodyPart, setBodyPart] = useState('الصدر')
+  const [mapOpen, setMapOpen] = useState(false)
   const tests = kind === 'معمل' ? LAB_TESTS : RADIOLOGY_TESTS
 
   return (
+    <>
     <span className="inline-flex items-center gap-1.5">
       {!open ? (
         <Btn size="sm" variant="ghost" onClick={() => setOpen(true)}><Plus size={13} /> طلب تحليل / أشعة</Btn>
@@ -293,15 +296,32 @@ function NewOrder({ onAdd }) {
             {tests.map((t, i) => <option key={t.name} value={i}>{t.name} ({egyptian(t.price)})</option>)}
           </Select>
           {kind === 'أشعة' && (
-            <Select value={bodyPart} onChange={(e) => setBodyPart(e.target.value)} className="!w-28 !py-1 !text-xs">
-              {BODY_PARTS.map((b) => <option key={b}>{b}</option>)}
-            </Select>
+            <button onClick={() => setMapOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 px-2.5 py-1 text-xs font-bold hover:bg-violet-100 transition">
+              {bodyPart} — اختر من الجسم
+            </button>
           )}
           <Btn size="sm" onClick={() => { onAdd(kind, tests[testIdx].name, tests[testIdx].price, bodyPart); setOpen(false) }}>إضافة</Btn>
           <Btn size="sm" variant="ghost" onClick={() => setOpen(false)}><Trash2 size={12} /></Btn>
         </span>
       )}
     </span>
+    {mapOpen && (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-primary/30 backdrop-blur-sm p-4" onClick={() => setMapOpen(false)}>
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-4" onClick={(e) => e.stopPropagation()} dir="rtl">
+          <h3 className="font-display font-bold text-primary text-sm mb-1">حدد منطقة الأشعة على الجسم</h3>
+          <p className="text-[11px] text-primary/50 mb-2">المحدد الآن: <b className="text-violet-700">{bodyPart}</b></p>
+          <BodyMap value={bodyPart} onChange={(p) => { setBodyPart(p); setMapOpen(false) }} height={330} />
+          <div className="flex flex-wrap gap-1 mt-2 justify-center">
+            {BODY_PARTS.map((b) => (
+              <button key={b} onClick={() => { setBodyPart(b); setMapOpen(false) }}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${b === bodyPart ? 'bg-violet-600 text-white' : 'bg-primary/6 text-primary/60 hover:bg-primary/12'}`}>{b}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   )
 }
 
