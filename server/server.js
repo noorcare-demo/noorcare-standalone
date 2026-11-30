@@ -155,7 +155,7 @@ const ACL = {
     moves: 'r', locations: 'r', settings: 'r', claims: 'rw', docschedule: 'r', notifications: 'r', attlog: 'r',
   },
   doctor: {
-    visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r',
+    visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r', invoices: 'r',
     insurers: 'r', pharmacy: 'r', settings: 'r', claims: 'r', docschedule: 'r', notifications: 'r',
   },
   accountant: {
