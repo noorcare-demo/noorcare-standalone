@@ -39,10 +39,23 @@
   "billId": "BILL-0001",
   "billDate": "2026-11-08",
   "billStatus": "مدفوع",
-  "paidDate": "2026-11-10",
+  "paidDate": "2026-11-06",
   "createdAt": "2026-11-30T15:00:00.000000+00:00",
   "total": 4160,
-  "billTotal": 4160
+  "billTotal": 4160,
+  "payments": [
+   {
+    "payId": "PAY-PO-0001-1",
+    "date": "2026-11-06",
+    "amount": 4160,
+    "method": "بنكي",
+    "ref": "TRF-99120",
+    "by": "كوثر السبيعي",
+    "at": "2026-11-06T10:12:00.000000+00:00"
+   }
+  ],
+  "paidAmount": 4160,
+  "dueAmount": 0
  },
  {
   "poId": "PO-0002",
@@ -76,10 +89,24 @@
   ],
   "billId": "BILL-0002",
   "billDate": "2026-11-16",
-  "billStatus": "مفوتر",
+  "billStatus": "مدفوع جزئياً",
   "createdAt": "2026-11-30T15:00:00.000000+00:00",
   "total": 3210,
-  "billTotal": 3210
+  "billTotal": 3210,
+  "payments": [
+   {
+    "payId": "PAY-PO-0002-1",
+    "date": "2026-11-20",
+    "amount": 1605,
+    "method": "نقدي",
+    "ref": "",
+    "by": "كوثر السبيعي",
+    "at": "2026-11-20T12:40:00.000000+00:00"
+   }
+  ],
+  "paidAmount": 1605,
+  "dueAmount": 1605,
+  "paidDate": "2026-11-20"
  },
  {
   "poId": "PO-0003",

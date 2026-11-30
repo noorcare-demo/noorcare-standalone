@@ -18075,5 +18075,27 @@
   "payMethod": "نقدي",
   "paidAt": "2026-11-20T13:15:00.000Z",
   "createdAt": "2026-11-20T13:00:00.000Z"
+ },
+ {
+  "id": "INV-1803",
+  "date": "2026-11-25",
+  "mrn": "EMP-019",
+  "patientName": "شركة — تذكرة كوثر السبيعي",
+  "visitId": null,
+  "kind": "شركة",
+  "insurer": null,
+  "lines": [
+   {
+    "label": "تذكرة سفر — كوثر السبيعي (TK-003)",
+    "qty": 1,
+    "price": 1850
+   }
+  ],
+  "subtotal": 1850,
+  "vat": 0,
+  "total": 1850,
+  "status": "غير مدفوعة",
+  "companyBill": true,
+  "ticketId": "TK-003"
  }
 ]
