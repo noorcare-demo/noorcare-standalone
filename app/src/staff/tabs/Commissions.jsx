@@ -3,6 +3,7 @@ import { Save, Percent, Settings2, Coins } from 'lucide-react'
 import { db } from '../../lib/api'
 import { computeCommissions, normalizeRule, BASES, COMMISSION_TYPES } from '../../lib/commissions'
 import { Card, Btn, Empty, Spinner, TableWrap, Th, Td, money, Field, Input, Select } from '../ui'
+import { can } from '../../lib/session'
 
 // عمولات الأطباء: القواعد تُدار من هنا (شاشة الإدارة) ويستخدمها التقرير والمرتبات
 export default function CommissionsTab() {
@@ -51,7 +52,7 @@ export default function CommissionsTab() {
           <select value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-xl border border-primary/15 bg-white px-3 py-2 text-sm" dir="ltr">
             {months.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
-          <Btn variant={edit ? 'success' : 'ghost'} onClick={() => setEdit(!edit)}><Settings2 size={15} /> {edit ? 'إنهاء تعديل القواعد' : 'إعداد قواعد العمولة'}</Btn>
+          {can('edit','commissions') && (<Btn variant={edit ? 'success' : 'ghost'} onClick={() => setEdit(!edit)}><Settings2 size={15} /> {edit ? 'إنهاء تعديل القواعد' : 'إعداد قواعد العمولة'}</Btn>)}
         </div>
       </div>
 

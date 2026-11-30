@@ -83,6 +83,7 @@ function seedUsers() {
     mk('accountant', process.env.ACCOUNTANT_PASSWORD || 'accountant123', 'accountant', 'كوثر السبيعي', 'EMP-019'),
     mk('employee', process.env.EMPLOYEE_PASSWORD || 'employee123', 'employee', 'مروة الأنصاري', 'EMP-014'),
     mk('hr', process.env.HR_PASSWORD || 'hr123', 'hr', 'نورة القحطاني', 'EMP-012'),
+    mk('viewer', process.env.VIEWER_PASSWORD || 'viewer123', 'viewer', 'مشاهد تجريبي', null),
   ]
 }
 

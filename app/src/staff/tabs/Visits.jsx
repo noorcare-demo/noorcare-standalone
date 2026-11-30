@@ -7,6 +7,7 @@ import { clinic } from '../../lib/clinic'
 import PatientPicker, { INSURER_OPTIONS } from '../PatientPicker'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Badge, Empty, Modal, Field, Input, Select, Textarea, money } from '../ui'
+import { can } from '../../lib/session'
 
 const STAGES = ['جديد', 'جاري', 'تم']
 
@@ -140,7 +141,7 @@ function NewVisit({ onClose, onSaved }) {
         )}
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">إنشاء الزيارة</Btn>
+          {can('add','visits') && (<Btn onClick={save} disabled={busy} className="flex-1">إنشاء الزيارة</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>
@@ -273,8 +274,8 @@ function VisitDetail({ visit, user, onClose, onChanged }) {
 
         {/* footer actions */}
         <div className="flex items-center gap-2 border-t border-primary/10 pt-3 flex-wrap">
-          {isDoctor && <Btn onClick={() => save()} disabled={busy}>حفظ الزيارة</Btn>}
-          <Btn variant="secondary" onClick={() => printPrescription(v)}><Printer size={14} /> طباعة الروشتة</Btn>
+          {isDoctor && can('edit','visits') && <Btn onClick={() => save()} disabled={busy}>حفظ الزيارة</Btn>}
+          {can('print','visits') && (<Btn variant="secondary" onClick={() => printPrescription(v)}><Printer size={14} /> طباعة الروشتة</Btn>)}
           {msg && <span className="text-xs font-bold text-emerald-600">{msg}</span>}
           <span className="ms-auto"><Badge>{v.status}</Badge></span>
         </div>
@@ -311,7 +312,7 @@ function NewOrder({ onAdd }) {
             </button>
           )}
           <Btn size="sm" onClick={() => { onAdd(kind, tests[testIdx].name, tests[testIdx].price, bodyPart); setOpen(false) }}>إضافة</Btn>
-          <Btn size="sm" variant="ghost" onClick={() => setOpen(false)}><Trash2 size={12} /></Btn>
+          {can('del','visits') && (<Btn size="sm" variant="ghost" onClick={() => setOpen(false)}><Trash2 size={12} /></Btn>)}
         </span>
       )}
     </span>

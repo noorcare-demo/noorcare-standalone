@@ -61,7 +61,7 @@ export default function LeavesTab() {
           <button onClick={() => setView('requests')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === 'requests' ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}>طلبات الإجازات</button>
           <button onClick={() => setView('balances')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === 'balances' ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}>أرصدة الإجازات</button>
           <button onClick={() => setView('tickets')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === 'tickets' ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}>تذاكر السفر</button>
-          <Btn onClick={() => setShowNew(true)}><Plus size={15} /> طلب إجازة</Btn>
+          {can('add','leaves') && (<Btn onClick={() => setShowNew(true)}><Plus size={15} /> طلب إجازة</Btn>)}
         </div>
       </div>
 
@@ -182,14 +182,14 @@ export default function LeavesTab() {
             <p className="text-[11px] text-primary/45 leading-relaxed">تُسجل كفاتورة على الشركة (بدون ضريبة) وتُرحّل على حساب الذمم 1130 مقابل إيراد تذاكر السفر 4040، وتبقى غير مدفوعة لحين سداد الشركة.</p>
             {ticketErr && <p className="text-xs text-red-600 font-semibold">{ticketErr}</p>}
             <div className="flex gap-2">
-              <Btn className="flex-1" disabled={ticketBusy} onClick={async () => {
+              {can('add','leaves') && (<Btn className="flex-1" disabled={ticketBusy} onClick={async () => {
                 setTicketErr(''); setTicketBusy(true)
                 try {
                   const res = await db.action('ticket-invoice', { ticketId: ticketInv.ticketId, amount: Number(ticketForm.amount), date: ticketForm.date })
                   setTicketInv(null); setTicketDone(`تم إنشاء الفاتورة ${res.invoice.id} بمبلغ ${res.invoice.total} ر.س على الشركة`)
                   load()
                 } catch (e) { setTicketErr(e.message) } finally { setTicketBusy(false) }
-              }}>إنشاء الفاتورة</Btn>
+              }}>إنشاء الفاتورة</Btn>)}
               <Btn variant="ghost" onClick={() => setTicketInv(null)}>إلغاء</Btn>
             </div>
           </div>
@@ -238,7 +238,7 @@ function NewLeave({ employees, onClose, onSaved }) {
         {days > 0 && <p className="text-xs text-primary/60 font-bold">المدة: {days} يوم</p>}
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">تقديم الطلب</Btn>
+          {can('add','leaves') && (<Btn onClick={save} disabled={busy} className="flex-1">تقديم الطلب</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

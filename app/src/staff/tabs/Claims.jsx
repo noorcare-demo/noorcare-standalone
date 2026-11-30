@@ -4,6 +4,7 @@ import PatientCard from '../PatientCard'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Badge, Empty, Spinner, useAsync, TableWrap, Th, Td, Modal, Field, Input, Select, money } from '../ui'
 import { ShieldCheck, Plus, ScanSearch, Send } from 'lucide-react'
+import { can } from '../../lib/session'
 
 const KINDS = ['موافقة مسبقة', 'مطالبة']
 const PRE_STATUS = ['قيد المراجعة', 'معتمدة', 'مرفوضة']
@@ -106,7 +107,7 @@ export default function ClaimsTab() {
             ))}
           </div>
           <Btn size="sm" variant="secondary" onClick={() => { setEligResult(null); setEligOpen(true) }}><ScanSearch size={14} /> فحص أهلية (نفيس)</Btn>
-          <Btn size="sm" onClick={() => setAdding(true)}><Plus size={14} /> {kind === 'موافقة مسبقة' ? 'طلب موافقة' : 'مطالبة جديدة'}</Btn>
+          {can('add','claims') && (<Btn size="sm" onClick={() => setAdding(true)}><Plus size={14} /> {kind === 'موافقة مسبقة' ? 'طلب موافقة' : 'مطالبة جديدة'}</Btn>)}
         </div>
       </div>
 
@@ -157,8 +158,8 @@ export default function ClaimsTab() {
                   <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                     {c.kind === 'موافقة مسبقة' && c.status === 'قيد المراجعة' && (
                       <>
-                        <Btn size="sm" variant="success" onClick={() => setStatus(c, 'معتمدة')}>اعتماد</Btn>
-                        <Btn size="sm" variant="danger" onClick={() => setStatus(c, 'مرفوضة')}>رفض</Btn>
+                        {can('approve','claims') && (<Btn size="sm" variant="success" onClick={() => setStatus(c, 'معتمدة')}>اعتماد</Btn>)}
+                        {can('approve','claims') && (<Btn size="sm" variant="danger" onClick={() => setStatus(c, 'مرفوضة')}>رفض</Btn>)}
                       </>
                     )}
                     {!c.nphiesRef && (
@@ -195,7 +196,7 @@ export default function ClaimsTab() {
             <Field label="ملاحظات"><Input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></Field>
             <div className="flex justify-end gap-2 pt-2">
               <Btn variant="ghost" onClick={() => setAdding(false)}>إلغاء</Btn>
-              <Btn onClick={add} disabled={!form.patientName || !form.service || !form.amount}>حفظ</Btn>
+              {can('edit','claims') && (<Btn onClick={add} disabled={!form.patientName || !form.service || !form.amount}>حفظ</Btn>)}
             </div>
           </div>
         </Modal>
@@ -232,7 +233,7 @@ export default function ClaimsTab() {
             {eligResult && eligResult.error && <div className="text-sm text-red-600 font-bold">{eligResult.error}</div>}
             <div className="flex justify-end gap-2 pt-1">
               <Btn variant="ghost" onClick={() => setEligOpen(false)}>إغلاق</Btn>
-              <Btn onClick={checkEligibility} disabled={!eligForm.mrn || eligBusy}>{eligBusy ? 'جارٍ الفحص…' : 'إرسال طلب الفحص'}</Btn>
+              {can('add','claims') && (<Btn onClick={checkEligibility} disabled={!eligForm.mrn || eligBusy}>{eligBusy ? 'جارٍ الفحص…' : 'إرسال طلب الفحص'}</Btn>)}
             </div>
           </div>
         </Modal>
@@ -246,8 +247,8 @@ export default function ClaimsTab() {
             </div>
             <Field label="ملاحظة الشركة (اختياري)"><Input value={decNote} onChange={(e) => setDecNote(e.target.value)} placeholder="مثال: استبعاد بند غير مغطى" /></Field>
             <div className="grid grid-cols-3 gap-2">
-              <Btn variant="success" onClick={() => decide('approved')}>اعتماد كامل</Btn>
-              <Btn variant="danger" onClick={() => decide('rejected')}>رفض</Btn>
+              {can('approve','claims') && (<Btn variant="success" onClick={() => decide('approved')}>اعتماد كامل</Btn>)}
+              {can('approve','claims') && (<Btn variant="danger" onClick={() => decide('rejected')}>رفض</Btn>)}
               <div className="flex gap-1">
                 <Input type="number" value={decAmt} onChange={(e) => setDecAmt(e.target.value)} placeholder="مبلغ" />
                 <Btn variant="secondary" onClick={() => decide('partial')} disabled={!(Number(decAmt) > 0 && Number(decAmt) < Number(deciding.amount))}>جزئي</Btn>

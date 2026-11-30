@@ -112,13 +112,13 @@ export default function PurchasesTab() {
               <Field label="مرجع / رقم التحويل"><Input value={payForm.ref} onChange={(e) => setPayForm({ ...payForm, ref: e.target.value })} placeholder="اختياري" /></Field>
               {payErr && <p className="text-xs text-red-600 font-semibold">{payErr}</p>}
               <div className="flex gap-2">
-                <Btn className="flex-1" disabled={payBusy} onClick={async () => {
+                {can('pay','purchases') && (<Btn className="flex-1" disabled={payBusy} onClick={async () => {
                   setPayErr(''); setPayBusy(true)
                   try {
                     await db.action('bill-pay', { poId: paying.poId, amount: Number(payForm.amount), method: payForm.method, date: payForm.date, ref: payForm.ref })
                     setPaying(null); load()
                   } catch (e) { setPayErr(e.message) } finally { setPayBusy(false) }
-                }}>تسجيل الدفعة</Btn>
+                }}>تسجيل الدفعة</Btn>)}
                 <Btn variant="ghost" onClick={() => setPaying(null)}>إلغاء</Btn>
               </div>
             </div>
@@ -236,7 +236,7 @@ function NewSupplier({ onClose, onSaved }) {
         <Field label="ملاحظات"><Textarea rows={2} value={form.notes} onChange={set('notes')} /></Field>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} className="flex-1">حفظ المورد</Btn>
+          {can('edit','purchases') && (<Btn onClick={save} className="flex-1">حفظ المورد</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>
@@ -303,7 +303,7 @@ function NewPo({ suppliers, pharmacy, onClose, onSaved }) {
               <button onClick={() => setLines(lines.filter((_, j) => j !== i))} className="text-red-500 hover:bg-red-50 rounded-lg p-1.5 text-lg leading-none">×</button>
             </div>
           ))}
-          <Btn size="sm" variant="ghost" onClick={() => setLines([...lines, { sku: pharmacy[0]?.sku || '', qty: 1, cost: pharmacy[0]?.cost || 0 }])}><Plus size={13} /> إضافة صنف</Btn>
+          {can('add','purchases') && (<Btn size="sm" variant="ghost" onClick={() => setLines([...lines, { sku: pharmacy[0]?.sku || '', qty: 1, cost: pharmacy[0]?.cost || 0 }])}><Plus size={13} /> إضافة صنف</Btn>)}
         </div>
         <div className="flex justify-between items-center border-t border-primary/10 pt-2 text-sm">
           <span className="font-bold text-primary/70">إجمالي الأمر</span>
@@ -311,7 +311,7 @@ function NewPo({ suppliers, pharmacy, onClose, onSaved }) {
         </div>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">حفظ كمسودة</Btn>
+          {can('edit','purchases') && (<Btn onClick={save} disabled={busy} className="flex-1">حفظ كمسودة</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

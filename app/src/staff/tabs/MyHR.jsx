@@ -3,6 +3,7 @@ import { IdCard, CalendarOff, Plane, Percent, Wallet, Plus, XCircle } from 'luci
 import { db } from '../../lib/api'
 import { getSettings } from '../../lib/settings'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
+import { can } from '../../lib/session'
 
 const LEAVE_TYPES = ['إجازة سنوية', 'إجازة مرضية', 'إجازة طارئة', 'إجازة بدون أجر']
 const YEAR = 2026
@@ -128,7 +129,7 @@ export default function MyHRTab({ user }) {
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-primary flex items-center gap-2"><CalendarOff size={16} /> رصيد الإجازات ({YEAR})</h3>
-            <Btn size="sm" onClick={() => setShowLeave(true)}><Plus size={13} /> طلب إجازة</Btn>
+            {can('add','myhr') && (<Btn size="sm" onClick={() => setShowLeave(true)}><Plus size={13} /> طلب إجازة</Btn>)}
           </div>
           <div className="grid grid-cols-3 gap-2">
             {(balances || []).map((b) => (
@@ -155,7 +156,7 @@ export default function MyHRTab({ user }) {
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-primary flex items-center gap-2"><Plane size={16} /> تذاكر السفر ({YEAR})</h3>
-            <Btn size="sm" onClick={requestTicket} disabled={!ticketBalance || ticketBalance.left === 0}><Plus size={13} /> طلب تذكرة</Btn>
+            {can('add','myhr') && (<Btn size="sm" onClick={requestTicket} disabled={!ticketBalance || ticketBalance.left === 0}><Plus size={13} /> طلب تذكرة</Btn>)}
           </div>
           {ticketBalance && (
             <div className="bg-primary/3 rounded-xl p-2.5 text-center">
@@ -249,7 +250,7 @@ function NewLeave({ onClose, onSaved }) {
         {days > 0 && <p className="text-xs text-primary/60">المدة: <b>{days}</b> يوم — يذهب الطلب للمدير للاعتماد.</p>}
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy || !days} className="flex-1">إرسال الطلب</Btn>
+          {can('add','myhr') && (<Btn onClick={save} disabled={busy || !days} className="flex-1">إرسال الطلب</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, Save, Trash2, Clock3 } from 'lucide-react'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, TableWrap, Th, Td, money } from '../ui'
+import { can } from '../../lib/session'
 
 // المناوبات وقواعد الحضور: المدير يعرف المناوبات وقواعد خصم التأخير والغياب، وتغذي مسير المرتبات
 export default function AttendanceTab() {
@@ -57,7 +58,7 @@ export default function AttendanceTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-xl text-primary">المناوبات وقواعد الحضور</h2>
-        <Btn onClick={() => setShowShift(true)}><Plus size={15} /> مناوبة جديدة</Btn>
+        {can('add','attendance') && (<Btn onClick={() => setShowShift(true)}><Plus size={15} /> مناوبة جديدة</Btn>)}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -65,7 +66,7 @@ export default function AttendanceTab() {
           <Card key={s.shiftId} className="p-3">
             <div className="flex items-center justify-between">
               <div className="font-bold text-primary flex items-center gap-1.5"><Clock3 size={14} /> {s.name}</div>
-              <button onClick={() => removeShift(s)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={13} /></button>
+              {can('del','attendance') && (<button onClick={() => removeShift(s)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={13} /></button>)}
             </div>
             <div className="text-sm mt-1" dir="ltr">{s.from} – {s.to}</div>
             <div className="text-xs text-primary/60">{s.workdays} · سماح تأخير {s.graceMinutes} دقيقة</div>
@@ -170,7 +171,7 @@ function NewShift({ onClose, onSaved }) {
         </div>
         <Field label="أيام العمل"><Input value={form.workdays} onChange={set('workdays')} /></Field>
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy || !form.name} className="flex-1">حفظ المناوبة</Btn>
+          {can('edit','attendance') && (<Btn onClick={save} disabled={busy || !form.name} className="flex-1">حفظ المناوبة</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

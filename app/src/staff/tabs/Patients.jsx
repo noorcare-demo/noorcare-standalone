@@ -4,6 +4,7 @@ import PatientCard from '../PatientCard'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea, TableWrap, Th, Td, money } from '../ui'
+import { can } from '../../lib/session'
 
 const EMPTY_FORM = { name: '', phone: '', nationalId: '', gender: 'ذكر', age: '', insurer: 'نقدي', notes: '' }
 
@@ -123,7 +124,7 @@ function PatientForm({ row, onClose, onSaved }) {
         <Field label="ملاحظات"><Textarea rows={2} value={form.notes || ''} onChange={set('notes')} /></Field>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">حفظ</Btn>
+          {can('edit','patients') && (<Btn onClick={save} disabled={busy} className="flex-1">حفظ</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

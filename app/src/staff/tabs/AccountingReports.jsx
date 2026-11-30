@@ -9,6 +9,7 @@ import { clinic } from '../../lib/clinic'
 import { exportCsv as exportCsvFile, exportPdf } from '../../lib/export'
 import { computeCommissions, BASES } from '../../lib/commissions'
 import { Card, Btn, Empty, Spinner, TableWrap, Th, Td, money, Input, Select, Field } from '../ui'
+import { can } from '../../lib/session'
 
 // التقارير المالية القياسية — كل الأرقام من دفتر اليومية نفسه (نفس مصدر شاشة المحاسبة)
 const REPORTS = [
@@ -129,8 +130,8 @@ export default function AccountingReports() {
           <Field label="من تاريخ"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} dir="ltr" /></Field>
           <Field label="إلى تاريخ"><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} dir="ltr" /></Field>
           <div className="flex-1" />
-          <Btn variant="ghost" onClick={doPrint}><Printer size={15} /> طباعة / PDF</Btn>
-          <Btn variant="ghost" onClick={exportCsv}><Download size={15} /> تصدير Excel (CSV)</Btn>
+          {can('print','reports') && (<Btn variant="ghost" onClick={doPrint}><Printer size={15} /> طباعة / PDF</Btn>)}
+          {can('export','reports') && (<Btn variant="ghost" onClick={exportCsv}><Download size={15} /> تصدير Excel (CSV)</Btn>)}
         </div>
         <div className="flex flex-wrap gap-1.5 mt-3">
           {REPORTS.map((r) => {

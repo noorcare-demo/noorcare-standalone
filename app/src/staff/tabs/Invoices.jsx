@@ -100,7 +100,7 @@ export default function InvoicesTab() {
                 <Td><Badge>{i.status}</Badge>{i.status === 'مدفوعة' && <div className="text-[10px] text-primary/50 mt-0.5">{i.payMethod === 'بنكي' ? `بطاقة ${i.cardBrand || ''} ****${i.cardLast4 || ''}` : 'نقدي'}</div>}</Td>
                 <Td>
                   <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                    <Btn size="sm" variant="ghost" onClick={() => setView(i)}><Printer size={13} /></Btn>
+                    {can('print','invoices') && (<Btn size="sm" variant="ghost" onClick={() => setView(i)}><Printer size={13} /></Btn>)}
                     {i.status !== 'مدفوعة' && can('pay', 'invoices') && <Btn size="sm" variant="success" onClick={() => setPaying(i)}><Check size={13} /> تحصيل</Btn>}
                   </div>
                 </Td>
@@ -211,7 +211,7 @@ function DirectInvoice({ onClose, onSaved }) {
         </div>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">إنشاء الفاتورة</Btn>
+          {can('add','invoices') && (<Btn onClick={save} disabled={busy} className="flex-1">إنشاء الفاتورة</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>
@@ -282,7 +282,7 @@ export function InvoiceView({ inv, onClose }) {
         )}
         <div className="flex items-center justify-between pt-2">
           <Badge>{inv.status}</Badge>
-          <Btn variant="secondary" onClick={() => printInvoiceWithQR(inv, clinic(), CLINIC.vatNo)}><Printer size={14} /> طباعة {inv.status === 'مدفوعة' ? 'الإيصال' : 'الفاتورة'}</Btn>
+          {can('print','invoices') && (<Btn variant="secondary" onClick={() => printInvoiceWithQR(inv, clinic(), CLINIC.vatNo)}><Printer size={14} /> طباعة {inv.status === 'مدفوعة' ? 'الإيصال' : 'الفاتورة'}</Btn>)}
         </div>
       </div>
     </Modal>
@@ -425,7 +425,7 @@ function PayModal({ inv, onClose, onPaid }) {
         )}
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={confirm} disabled={busy} className="flex-1">{busy ? 'جارٍ التحصيل...' : method === 'بنكي' ? `ادفع ${money(isIns ? copay : inv.total)} بالبطاقة` : `تأكيد تحصيل ${money(isIns ? copay : inv.total)} نقداً`}</Btn>
+          {can('pay','invoices') && (<Btn onClick={confirm} disabled={busy} className="flex-1">{busy ? 'جارٍ التحصيل...' : method === 'بنكي' ? `ادفع ${money(isIns ? copay : inv.total)} بالبطاقة` : `تأكيد تحصيل ${money(isIns ? copay : inv.total)} نقداً`}</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
         <p className="text-[10px] text-primary/40 text-center">يُقيد التحصيل محاسبياً في {method === 'بنكي' ? 'حساب البنك (1120)' : 'الصندوق (1110)'} تلقائياً</p>

@@ -4,6 +4,7 @@ import { db } from '../../lib/api'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Upload } from 'lucide-react'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
+import { can } from '../../lib/session'
 
 const LOW = 10
 const EMPTY_FORM = { name: '', category: 'أدوية', price: '', qty: '', expiry: '', barcode: '', sku: '' }
@@ -103,7 +104,7 @@ export default function PharmacyTab() {
               e.target.value = ''
             }} />
           </label>
-          <Btn onClick={() => setEdit('new')}><Plus size={15} /> صنف جديد</Btn>
+          {can('add','pharmacy') && (<Btn onClick={() => setEdit('new')}><Plus size={15} /> صنف جديد</Btn>)}
         </div>
       </div>
 
@@ -176,8 +177,8 @@ export default function PharmacyTab() {
                 <Td dir="ltr" className="text-start">{p.expiry || '—'}</Td>
                 <Td>
                   <div className="flex gap-1">
-                    <Btn size="sm" variant="secondary" onClick={() => { setDispense(p); setQty(1); setError('') }}><MinusCircle size={13} /> صرف</Btn>
-                    <Btn size="sm" variant="ghost" onClick={() => setEdit(p)}><Pencil size={13} /></Btn>
+                    {can('edit','pharmacy') && (<Btn size="sm" variant="secondary" onClick={() => { setDispense(p); setQty(1); setError('') }}><MinusCircle size={13} /> صرف</Btn>)}
+                    {can('edit','pharmacy') && (<Btn size="sm" variant="ghost" onClick={() => setEdit(p)}><Pencil size={13} /></Btn>)}
                   </div>
                 </Td>
               </tr>
@@ -194,7 +195,7 @@ export default function PharmacyTab() {
             <Field label="الكمية المصروفة"><Input type="number" min="1" max={dispense.qty} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value)))} dir="ltr" /></Field>
             {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
             <div className="flex gap-2">
-              <Btn onClick={doDispense} className="flex-1">تأكيد الصرف (يخصم من المخزون)</Btn>
+              {can('edit','pharmacy') && (<Btn onClick={doDispense} className="flex-1">تأكيد الصرف (يخصم من المخزون)</Btn>)}
               <Btn variant="ghost" onClick={() => setDispense(null)}>إلغاء</Btn>
             </div>
           </div>
@@ -242,7 +243,7 @@ function ItemForm({ row, onClose, onSaved }) {
         </div>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">حفظ</Btn>
+          {can('edit','pharmacy') && (<Btn onClick={save} disabled={busy} className="flex-1">حفظ</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

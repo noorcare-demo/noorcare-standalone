@@ -5,6 +5,7 @@ import PatientCard from '../PatientCard'
 import ListToolbar from '../ListToolbar'
 import { SPECIALTIES, AR_DAYS, AR_MONTHS, egyptian } from '../../data/clinic'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea } from '../ui'
+import { can } from '../../lib/session'
 
 const KIND_LABEL = { clinic: 'كشف', lab: 'تحاليل', radiology: 'أشعة', كشف: 'كشف', تحاليل: 'تحاليل', أشعة: 'أشعة' }
 
@@ -57,7 +58,7 @@ export default function AppointmentsTab({ user }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-xl text-primary">المواعيد والحجوزات</h2>
-        {user.role !== 'doctor' && <Btn onClick={() => setShowNew(true)}><Plus size={15} /> حجز جديد</Btn>}
+        {user.role !== 'doctor' && can('add','bookings') && <Btn onClick={() => setShowNew(true)}><Plus size={15} /> حجز جديد</Btn>}
       </div>
 
       <div className="grid lg:grid-cols-[340px_1fr] gap-4 items-start">
@@ -263,7 +264,7 @@ function NewBooking({ onClose, onSaved }) {
         <Field label="ملاحظات"><Textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">حفظ الحجز</Btn>
+          {can('edit','bookings') && (<Btn onClick={save} disabled={busy} className="flex-1">حفظ الحجز</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

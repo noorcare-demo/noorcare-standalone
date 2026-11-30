@@ -5,6 +5,7 @@ import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, 
 import AccountingReports from './AccountingReports'
 import { clinic } from '../../lib/clinic'
 import { exportCsv, exportPdf } from '../../lib/export'
+import { can } from '../../lib/session'
 
 const REF_LABEL = { invoice: 'فاتورة', payment: 'تحصيل', payroll: 'مرتبات', expense: 'مصروف', dispense: 'صيدلية', opening: 'قيد افتتاحي', 'po-bill': 'فاتورة مورد', 'bill-pay': 'سداد مورد' }
 const SUBTABS = [
@@ -144,10 +145,10 @@ export default function AccountingTab() {
         <div className="space-y-3">
           <div className="flex justify-between items-center gap-2">
             <div className="flex gap-1.5">
-              <Btn size="sm" variant="ghost" onClick={() => exportCsv(`expenses-${new Date().toISOString().slice(0, 10)}`, ['الكود', 'التاريخ', 'البيان', 'التصنيف', 'المبلغ'], expenses.map((e) => [e.id, e.date, e.title, e.category, e.amount]))}><Download size={13} /> Excel</Btn>
-              <Btn size="sm" variant="ghost" onClick={() => exportPdf('المصروفات', ['الكود', 'التاريخ', 'البيان', 'التصنيف', 'المبلغ'], expenses.map((e) => [e.id, e.date, e.title, e.category, e.amount]), clinic(), new Date().toISOString().slice(0, 10))}><Printer size={13} /> PDF</Btn>
+              {can('export','expenses') && (<Btn size="sm" variant="ghost" onClick={() => exportCsv(`expenses-${new Date().toISOString().slice(0, 10)}`, ['الكود', 'التاريخ', 'البيان', 'التصنيف', 'المبلغ'], expenses.map((e) => [e.id, e.date, e.title, e.category, e.amount]))}><Download size={13} /> Excel</Btn>)}
+              {can('print','expenses') && (<Btn size="sm" variant="ghost" onClick={() => exportPdf('المصروفات', ['الكود', 'التاريخ', 'البيان', 'التصنيف', 'المبلغ'], expenses.map((e) => [e.id, e.date, e.title, e.category, e.amount]), clinic(), new Date().toISOString().slice(0, 10))}><Printer size={13} /> PDF</Btn>)}
             </div>
-            <Btn onClick={() => setShowExp(true)}><Plus size={15} /> مصروف جديد</Btn>
+            {can('add','expenses') && (<Btn onClick={() => setShowExp(true)}><Plus size={15} /> مصروف جديد</Btn>)}
           </div>
           <Card>
             <TableWrap>
@@ -250,9 +251,9 @@ function ExpenseForm({ onClose, onSaved }) {
         <p className="text-[11px] text-primary/45 leading-relaxed">يُسجَّل قيد اليومية تلقائياً: مصروف (مدين) مقابل الصندوق (دائن).</p>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">
+          {can('edit','expenses') && (<Btn onClick={save} disabled={busy} className="flex-1">
             {busy && <Loader2 size={14} className="animate-spin" />} حفظ
-          </Btn>
+          </Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

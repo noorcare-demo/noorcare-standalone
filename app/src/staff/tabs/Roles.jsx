@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ShieldCheck, Plus, Trash2, Check, Users, Save } from 'lucide-react'
 import { db } from '../../lib/api'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, TableWrap, Th, Td } from '../ui'
+import { can } from '../../lib/session'
 
 export const PERM_PAGES = [
   ['patients', 'المرضى'], ['bookings', 'الحجوزات'], ['visits', 'الزيارات'], ['orders', 'التحاليل والأشعة'],
@@ -101,7 +102,7 @@ export default function RolesTab() {
         <ShieldCheck className="text-primary" size={20} />
         <h2 className="font-display font-bold text-xl text-primary">الأدوار والصلاحيات</h2>
         <span className="text-xs text-primary/50">صلاحية لكل صفحة ولكل إجراء — تُطبَّق في الواجهة وعلى الخادم</span>
-        <Btn onClick={() => { setShowNew(true); setErr('') }} className="ms-auto"><Plus size={15} /> دور جديد</Btn>
+        {can('add','roles') && (<Btn onClick={() => { setShowNew(true); setErr('') }} className="ms-auto"><Plus size={15} /> دور جديد</Btn>)}
       </div>
 
       {msg && <div className="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-2.5 text-sm text-emerald-800 font-semibold flex items-center gap-2"><Check size={15} /> {msg}</div>}
@@ -129,7 +130,7 @@ export default function RolesTab() {
               <span className="text-[11px] text-primary/50">· {assigned(active)} مستخدم</span>
               <div className="ms-auto flex items-center gap-2">
                 {!active.system && <Btn variant="ghost" onClick={() => removeRole(active)}><Trash2 size={14} /> حذف الدور</Btn>}
-                <Btn onClick={save}><Save size={14} /> حفظ الصلاحيات</Btn>
+                {can('edit','roles') && (<Btn onClick={save}><Save size={14} /> حفظ الصلاحيات</Btn>)}
               </div>
             </div>
             {active.perms && active.perms['*'] && (
@@ -183,7 +184,7 @@ export default function RolesTab() {
             {err && <div className="text-xs text-red-600 font-semibold">{err}</div>}
             <div className="flex justify-end gap-2">
               <Btn variant="ghost" onClick={() => setShowNew(false)}>إلغاء</Btn>
-              <Btn onClick={createRole}><Plus size={14} /> إنشاء</Btn>
+              {can('add','roles') && (<Btn onClick={createRole}><Plus size={14} /> إنشاء</Btn>)}
             </div>
           </div>
         </Modal>

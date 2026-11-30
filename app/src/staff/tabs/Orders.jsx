@@ -5,6 +5,7 @@ import PatientCard from '../PatientCard'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Field, Textarea, money } from '../ui'
+import { can } from '../../lib/session'
 
 const FLOW = ['تم الطلب', 'مع الفني', 'جاري التنفيذ', 'النتيجة جاهزة', 'تمت الطباعة', 'تم التسليم للمريض']
 const NEXT = { 'تم الطلب': 'استلام الفني', 'مع الفني': 'بدء التنفيذ', 'جاري التنفيذ': 'النتيجة جاهزة', 'النتيجة جاهزة': 'طباعة', 'تمت الطباعة': 'تسليم للمريض' }
@@ -130,7 +131,7 @@ export default function OrdersTab() {
               {attach && <div className='text-[11px] text-emerald-700 font-bold mt-1'>مرفق جاهز: {attach.name}</div>}
             </Field>
             <div className="flex gap-2 mt-3">
-              <Btn onClick={saveResult} className="flex-1">حفظ النتيجة</Btn>
+              {can('edit','orders') && (<Btn onClick={saveResult} className="flex-1">حفظ النتيجة</Btn>)}
               <Btn variant="ghost" onClick={() => setEditResult(null)}>إلغاء</Btn>
             </div>
           </div>

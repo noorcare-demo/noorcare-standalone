@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Plus, KeyRound, MailCheck, UserX, UserCheck, Trash2 } from 'lucide-react'
 import { db } from '../../lib/api'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td } from '../ui'
+import { can } from '../../lib/session'
 
 const ROLE_LABEL = { admin: 'مدير النظام', doctor: 'طبيب', reception: 'استقبال', accountant: 'محاسب', employee: 'موظف' }
 const ROLE_COLOR = { admin: 'red', doctor: 'green', reception: 'blue', accountant: 'amber', employee: 'gray' }
@@ -33,7 +34,7 @@ export default function UsersTab({ user }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-xl text-primary">المستخدمون والصلاحيات <span className="text-sm text-primary/50">({rows.length})</span></h2>
-        <Btn onClick={() => setShowNew(true)}><Plus size={15} /> مستخدم جديد</Btn>
+        {can('add','users') && (<Btn onClick={() => setShowNew(true)}><Plus size={15} /> مستخدم جديد</Btn>)}
       </div>
       {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
 
@@ -56,16 +57,16 @@ export default function UsersTab({ user }) {
                 <Td>
                   {u.inviteStatus === 'مرسلة'
                     ? <Badge color="green">أُرسلت {u.invitedAt ? u.invitedAt.slice(0, 10) : ''}</Badge>
-                    : <Btn size="sm" variant="ghost" onClick={() => patch(u.username, { inviteStatus: 'مرسلة', invitedAt: new Date().toISOString() })}><MailCheck size={13} /> إرسال دعوة</Btn>}
+                    : can('edit','users') && <Btn size="sm" variant="ghost" onClick={() => patch(u.username, { inviteStatus: 'مرسلة', invitedAt: new Date().toISOString() })}><MailCheck size={13} /> إرسال دعوة</Btn>}
                 </Td>
                 <Td>{u.active ? <Badge color="green">نشط</Badge> : <Badge color="red">موقوف</Badge>}</Td>
                 <Td>
                   <div className="flex gap-1 justify-end">
-                    <Btn size="sm" variant="ghost" title="إعادة تعيين كلمة المرور" onClick={() => setResetFor(u)}><KeyRound size={13} /></Btn>
-                    {u.active
+                    {can('edit','users') && <Btn size="sm" variant="ghost" title="إعادة تعيين كلمة المرور" onClick={() => setResetFor(u)}><KeyRound size={13} /></Btn>}
+                    {can('edit','users') && (u.active
                       ? <Btn size="sm" variant="ghost" title="إيقاف" onClick={() => patch(u.username, { active: false })}><UserX size={13} /></Btn>
-                      : <Btn size="sm" variant="ghost" title="تفعيل" onClick={() => patch(u.username, { active: true })}><UserCheck size={13} /></Btn>}
-                    {u.username !== 'admin' && u.username !== user.username && (
+                      : <Btn size="sm" variant="ghost" title="تفعيل" onClick={() => patch(u.username, { active: true })}><UserCheck size={13} /></Btn>)}
+                    {can('del','users') && u.username !== 'admin' && u.username !== user.username && (
                       <Btn size="sm" variant="ghost" title="حذف" onClick={() => remove(u)}><Trash2 size={13} className="text-red-500" /></Btn>
                     )}
                   </div>
@@ -122,7 +123,7 @@ function NewUser({ employees, onClose, onSaved }) {
         <p className="text-[11px] text-primary/50">يمكن إرسال دعوة للمستخدم بعد الإنشاء من قائمة المستخدمين، وتغيير كلمة المرور في أي وقت.</p>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy || !form.username || !form.name || !form.password} className="flex-1">إنشاء المستخدم</Btn>
+          {can('add','users') && (<Btn onClick={save} disabled={busy || !form.username || !form.name || !form.password} className="flex-1">إنشاء المستخدم</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>
@@ -144,7 +145,7 @@ function ResetPw({ u, onClose, onSaved }) {
         <Field label="كلمة المرور الجديدة" required><Input value={pw} onChange={(e) => setPw(e.target.value)} dir="ltr" placeholder="6 أحرف على الأقل" /></Field>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy || pw.length < 6} className="flex-1">حفظ كلمة المرور</Btn>
+          {can('edit','users') && (<Btn onClick={save} disabled={busy || pw.length < 6} className="flex-1">حفظ كلمة المرور</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

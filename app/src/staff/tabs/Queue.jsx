@@ -77,7 +77,7 @@ export default function QueueTab() {
                         <div className="text-[11px] text-primary/40">{v.visitId}{v.complaint ? ` · ${v.complaint}` : ''}</div>
                       </div>
                       <Badge>{v.stage || 'جديد'}</Badge>
-                      {!isDone && (
+                      {!isDone && can('edit','visits') && (
                         <Btn size="sm" variant={isServing ? 'success' : 'secondary'}
                           onClick={(e) => { e.stopPropagation(); setStage(v, isServing ? 'تم' : 'جاري') }}>
                           {isServing ? 'إنهاء' : 'نداء'}

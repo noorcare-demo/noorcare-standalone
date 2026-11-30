@@ -48,7 +48,7 @@ export default function SettingsTab() {
     <div className="space-y-4 max-w-3xl">
       <div className="flex items-center justify-between">
         <h2 className="font-display font-bold text-xl text-primary">الإعدادات</h2>
-        <Btn onClick={save}><Save size={15} /> {saved ? '✓ حُفظ' : 'حفظ التغييرات'}</Btn>
+        {can('edit','settings') && (<Btn onClick={save}><Save size={15} /> {saved ? '✓ حُفظ' : 'حفظ التغييرات'}</Btn>)}
       </div>
       {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
 

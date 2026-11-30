@@ -3,6 +3,7 @@ import { Plus, Pencil, FileText, Upload, Trash2, Download } from 'lucide-react'
 import { db } from '../../lib/api'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
+import { can } from '../../lib/session'
 
 const EMPTY_FORM = {
   name: '', role: '', department: 'الإدارة', phone: '', salary: '', hireDate: '',
@@ -34,7 +35,7 @@ export default function EmployeesTab() {
           <Select value={dept} onChange={(e) => setDept(e.target.value)} className="!w-40">
             {depts.map((d) => <option key={d}>{d}</option>)}
           </Select>
-          <Btn onClick={() => setEdit('new')}><Plus size={15} /> موظف جديد</Btn>
+          {can('add','employees') && (<Btn onClick={() => setEdit('new')}><Plus size={15} /> موظف جديد</Btn>)}
         </div>
       </div>
 
@@ -68,7 +69,7 @@ export default function EmployeesTab() {
                     {e.cvData ? (
                       <a href={e.cvData} download={e.cvName || `${e.name}-cv.pdf`} className="p-1.5 rounded-lg hover:bg-primary/8 text-primary" title="تحميل السيرة الذاتية"><FileText size={14} /></a>
                     ) : <span className="p-1.5 text-primary/20" title="لا توجد سيرة ذاتية"><FileText size={14} /></span>}
-                    <Btn size="sm" variant="ghost" onClick={() => setEdit(e)}><Pencil size={13} /></Btn>
+                    {can('edit','employees') && (<Btn size="sm" variant="ghost" onClick={() => setEdit(e)}><Pencil size={13} /></Btn>)}
                   </div>
                 </Td>
               </tr>
@@ -174,7 +175,7 @@ function EmpForm({ row, depts, onClose, onSaved }) {
         </div>
         {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
         <div className="flex gap-2 pt-1">
-          <Btn onClick={save} disabled={busy} className="flex-1">حفظ</Btn>
+          {can('edit','employees') && (<Btn onClick={save} disabled={busy} className="flex-1">حفظ</Btn>)}
           <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
         </div>
       </div>

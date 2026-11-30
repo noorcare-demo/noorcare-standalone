@@ -4,6 +4,7 @@ import { Card, Empty, Spinner, useAsync, money, Modal, Btn, TableWrap, Th, Td } 
 import { Gauge, TrendingUp, Users, Stethoscope, Receipt, Wallet, Percent, CalendarCheck, Download, Printer, ChevronLeft } from 'lucide-react'
 import { clinic } from '../../lib/clinic'
 import { exportCsv, exportPdf } from '../../lib/export'
+import { can } from '../../lib/session'
 
 function Kpi({ icon: Icon, label, value, sub, tone = 'text-primary', onClick }) {
   return (
@@ -112,8 +113,8 @@ export default function KpisTab() {
           <div className="flex items-center justify-between gap-2 mb-3">
             <span className="text-xs text-primary/50 font-semibold">{detail.rows.length} سطر</span>
             <div className="flex gap-1.5">
-              <Btn size="sm" variant="ghost" onClick={() => exportCsv(`${detail.key}-${new Date().toISOString().slice(0, 10)}`, detail.headers, detail.rows)}><Download size={13} /> Excel</Btn>
-              <Btn size="sm" variant="ghost" onClick={() => exportPdf(detail.title, detail.headers, detail.rows, clinic(), new Date().toISOString().slice(0, 10))}><Printer size={13} /> PDF</Btn>
+              {can('export','reports') && (<Btn size="sm" variant="ghost" onClick={() => exportCsv(`${detail.key}-${new Date().toISOString().slice(0, 10)}`, detail.headers, detail.rows)}><Download size={13} /> Excel</Btn>)}
+              {can('print','reports') && (<Btn size="sm" variant="ghost" onClick={() => exportPdf(detail.title, detail.headers, detail.rows, clinic(), new Date().toISOString().slice(0, 10))}><Printer size={13} /> PDF</Btn>)}
             </div>
           </div>
           <div className="max-h-[60vh] overflow-auto">
