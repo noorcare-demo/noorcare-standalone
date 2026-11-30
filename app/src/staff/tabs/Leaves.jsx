@@ -3,6 +3,7 @@ import { Plus, Check, X, Plane, Receipt, FileText } from 'lucide-react'
 import { db } from '../../lib/api'
 import { getSettings } from '../../lib/settings'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td } from '../ui'
+import { can } from '../../lib/session'
 
 const TYPES = ['إجازة سنوية', 'إجازة مرضية', 'إجازة بدون أجر', 'إجازة زواج', 'إجازة حج', 'إجازة طارئة']
 const PENDING = ['قيد الانتظار', 'قيد المراجعة']
@@ -83,7 +84,7 @@ export default function LeavesTab() {
                   <Td>
                     {PENDING.includes(l.status) && (
                       <div className="flex gap-1">
-                        <Btn size="sm" variant="success" onClick={() => setStatus(l, 'معتمدة')}><Check size={13} /> اعتماد</Btn>
+                        <Btn size="sm" variant="success" onClick={() => can('approve', 'leaves') && setStatus(l, 'معتمدة')}><Check size={13} /> اعتماد</Btn>
                         <Btn size="sm" variant="danger" onClick={() => setStatus(l, 'مرفوضة')}><X size={13} /></Btn>
                       </div>
                     )}
@@ -146,7 +147,7 @@ export default function LeavesTab() {
                       <div className="flex gap-1">
                         {t.status === 'مطلوبة' && (
                           <>
-                            <Btn size="sm" variant="success" onClick={() => setTicket(t, 'معتمدة')}><Check size={13} /> اعتماد</Btn>
+                            <Btn size="sm" variant="success" onClick={() => can('approve', 'tickets') && setTicket(t, 'معتمدة')}><Check size={13} /> اعتماد</Btn>
                             <Btn size="sm" variant="danger" onClick={() => setTicket(t, 'مرفوضة')}><X size={13} /></Btn>
                           </>
                         )}

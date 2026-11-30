@@ -51,6 +51,7 @@ export default function InventoryTab() {
       </div>
 
       <ListToolbar
+        page="moves"
         q={q} setQ={setQ} placeholder="ابحث بالصنف أو الكود أو الباركود"
         filters={[{ key: 'category', options: [...new Set(items.map((p) => p.category).filter(Boolean))] }]}
         value={f} onChange={(k, v) => (k ? setF({ ...f, [k]: v }) : setF({}))}

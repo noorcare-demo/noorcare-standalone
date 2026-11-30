@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '0.0.0.0'
 const COLLECTIONS = ['patients', 'visits', 'orders', 'pharmacy', 'payroll', 'leaves',
   'employees', 'insurers', 'messages', 'bookings', 'invoices', 'accounts', 'journal', 'expenses',
   'suppliers', 'purchases', 'locations', 'moves',
-  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts', 'claims', 'audit', 'docschedule', 'notifications', 'attlog']
+  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts', 'claims', 'audit', 'docschedule', 'notifications', 'attlog', 'roles']
 
 let db = null
 
@@ -46,6 +46,7 @@ function loadDb() {
   if (!db.portalSessions) db.portalSessions = {}
   if (!db.audit) db.audit = []
   if (!db.claims) db.claims = []
+  ensureRoles()
   if (!db.docschedule) db.docschedule = []
   if (!db.users.some((u) => u.username === 'accountant')) {
     db.users.push(seedUsers().find((u) => u.username === 'accountant'))
@@ -93,7 +94,10 @@ function verify(user, password) {
 
 function newToken() { return crypto.randomBytes(24).toString('hex') }
 
-function publicUser(u) { return { username: u.username, role: u.role, name: u.name, empId: u.empId || null } }
+function publicUser(u) {
+  const role = db.roles && db.roles.find((r) => r.id === u.role)
+  return { username: u.username, role: u.role, roleName: role ? role.name : u.role, name: u.name, empId: u.empId || null, perms: rolePerms(u.role) }
+}
 function publicUserFull(u) {
   return {
     username: u.username, role: u.role, name: u.name, active: u.active !== false,
@@ -175,12 +179,17 @@ const ACL = {
   },
 }
 
-function can(user, collection, write) {
+function can(user, collection, write, action) {
   if (!user) return false
-  const acl = ACL[user.role] || {}
-  const level = acl[collection] || acl['*']
-  if (!level) return false
-  return write ? level === 'rw' : true
+  const act = action || (write ? 'edit' : 'view')
+  if (hasPerm(user.role, collection, act)) return true
+  if (!Array.isArray(db.roles) || !db.roles.length) {
+    const acl = ACL[user.role] || {}
+    const level = acl[collection] || acl['*']
+    if (!level) return false
+    return write ? level === 'rw' : true
+  }
+  return false
 }
 
 // actions only admin/reception/doctor may call, with their own checks
@@ -202,6 +211,80 @@ const ACTION_ROLES = {
   'po-bill': ['admin', 'accountant'],
   'bill-pay': ['admin', 'accountant'],
   'ticket-invoice': ['admin', 'accountant', 'hr'],
+}
+
+// ------------------------------------------------------- roles & permissions
+const PERM_PAGES = [
+  ['patients', 'المرضى'], ['bookings', 'الحجوزات'], ['visits', 'الزيارات'], ['orders', 'التحاليل والأشعة'],
+  ['invoices', 'الفواتير'], ['claims', 'التأمين والمطالبات'], ['purchases', 'المشتريات'], ['suppliers', 'الموردون'],
+  ['pharmacy', 'الصيدلية والمخزون'], ['moves', 'حركات المخزون'], ['locations', 'مواقع المخزون'],
+  ['employees', 'الموظفون'], ['payroll', 'المرتبات'], ['leaves', 'الإجازات'], ['tickets', 'تذاكر السفر'],
+  ['attendance', 'الحضور والبصمة'], ['shifts', 'المناوبات'], ['commissions', 'عمولات الأطباء'],
+  ['expenses', 'المصروفات'], ['journal', 'اليومية والمحاسبة'], ['accounts', 'دليل الحسابات'],
+  ['reports', 'التقارير'], ['users', 'المستخدمون'], ['roles', 'الأدوار والصلاحيات'],
+  ['settings', 'الإعدادات'], ['audit', 'سجل التدقيق'], ['myhr', 'ملفي الوظيفي'],
+]
+const PERM_ACTIONS = [['view', 'عرض'], ['add', 'إضافة'], ['edit', 'تعديل'], ['del', 'حذف'],
+  ['export', 'تصدير'], ['print', 'طباعة'], ['approve', 'اعتماد'], ['pay', 'سداد/تحصيل']]
+const ROLE_NAMES = { admin: 'مدير النظام', doctor: 'طبيب', reception: 'استقبال', accountant: 'محاسب', employee: 'موظف', hr: 'موارد بشرية' }
+const ALL_ON = { view: true, add: true, edit: true, del: true, export: true, print: true, approve: true, pay: true }
+
+// الصلاحيات الحساسة لا تُمنح تلقائياً لأي دور إلا لمن يحتاجها فعلاً
+const PAY_PAGES = { accountant: ['invoices', 'purchases', 'payroll', 'claims', 'expenses'], reception: ['invoices'] }
+const APPROVE_PAGES = { accountant: ['claims'], reception: ['claims'], hr: ['leaves', 'tickets'] }
+const HIDDEN_PAGES = { doctor: ['invoices'] }
+
+function defaultRolePerms(roleId) {
+  const acl = ACL[roleId] || {}
+  const perms = {}
+  for (const [pid] of PERM_PAGES) {
+    const level = acl[pid] || acl['*']
+    if (!level) continue
+    if ((HIDDEN_PAGES[roleId] || []).includes(pid)) continue
+    const rw = level === 'rw'
+    perms[pid] = {
+      view: true, add: rw, edit: rw, del: rw, export: true, print: true,
+      approve: (APPROVE_PAGES[roleId] || []).includes(pid),
+      pay: (PAY_PAGES[roleId] || []).includes(pid),
+    }
+  }
+  return perms
+}
+
+function ensureRoles() {
+  if (!Array.isArray(db.roles)) db.roles = []
+  if (!db.roles.some((r) => r.id === 'admin')) {
+    db.roles.unshift({ id: 'admin', name: ROLE_NAMES.admin, system: true, perms: { '*': { ...ALL_ON } } })
+  }
+  for (const id of Object.keys(ACL)) {
+    if (id === 'admin') continue
+    if (!db.roles.some((r) => r.id === id)) {
+      db.roles.push({ id, name: ROLE_NAMES[id] || id, system: true, perms: defaultRolePerms(id) })
+    }
+  }
+}
+
+function rolePerms(roleId) {
+  ensureRoles()
+  const r = db.roles.find((x) => x.id === roleId)
+  return r ? (r.perms || {}) : {}
+}
+
+function hasPerm(roleId, page, action) {
+  const perms = rolePerms(roleId)
+  const set = perms[page] || perms['*']
+  return !!(set && set[action])
+}
+
+// الإجراءات الحساسة: كل إجراء يحتاج صلاحية محددة على صفحة محددة
+const ACTION_PERM = {
+  'booking-arrive': ['bookings', 'edit'], 'order-advance': ['orders', 'edit'], 'dispense': ['pharmacy', 'edit'],
+  'payroll-run': ['payroll', 'pay'], 'invoice-from-visit': ['invoices', 'add'], 'invoice-direct': ['invoices', 'add'],
+  'nphies-eligibility': ['claims', 'view'], 'claim-submit-nphies': ['claims', 'add'],
+  'claim-insurer-decision': ['claims', 'approve'], 'claim-remittance': ['claims', 'pay'],
+  'fingerprint-punch': ['attendance', 'add'], 'pay-invoice': ['invoices', 'pay'],
+  'po-send': ['purchases', 'edit'], 'po-receive': ['purchases', 'edit'], 'po-bill': ['purchases', 'add'],
+  'bill-pay': ['purchases', 'pay'], 'ticket-invoice': ['tickets', 'approve'],
 }
 
 // ------------------------------------------------------------------ http
@@ -1227,6 +1310,8 @@ async function handleApi(req, res, url) {
     const name = parts[2]
     if (!user) return send(res, 401, { error: 'سجل الدخول أولاً' })
     if (!(ACTION_ROLES[name] || []).includes(user.role)) return send(res, 403, { error: 'غير مصرح' })
+    const need = ACTION_PERM[name]
+    if (need && !hasPerm(user.role, need[0], need[1])) return send(res, 403, { error: 'لا تملك صلاحية هذا الإجراء — راجع مدير النظام' })
     const [status, out] = runAction(name, await readBody(req), user)
     if (status < 300) audit(user, `إجراء: ${name}`, '', '', JSON.stringify(out && out.id ? { id: out.id } : {}))
     return send(res, status, out)
@@ -1267,7 +1352,7 @@ async function handleApi(req, res, url) {
     if (!user) return send(res, 401, { error: 'سجل الدخول أولاً' })
 
     if (req.method === 'GET') {
-      if (!can(user, collection, false)) return send(res, 403, { error: 'غير مصرح' })
+      if (!can(user, collection, false, 'view')) return send(res, 403, { error: 'غير مصرح' })
       let rows = db[collection]
       if (user.role === 'doctor') {
         // الطبيب يرى مرضاه فقط (حسب زياراته وحجوزاته) وملفه الوظيفي فقط
@@ -1310,14 +1395,14 @@ async function handleApi(req, res, url) {
       return send(res, 200, rows.filter((r) => matches(r, filters)))
     }
     if (req.method === 'POST') {
-      if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
+      if (!can(user, collection, false, 'add')) return send(res, 403, { error: 'غير مصرح' })
       const bodyRow = await readBody(req)
       if (collection === 'users') {
         const username = String(bodyRow.username || '').trim().toLowerCase()
         if (!/^[a-z0-9._-]{3,}$/.test(username)) return send(res, 400, { error: 'اسم مستخدم غير صالح (حروف لاتينية وأرقام)' })
         if (db.users.some((u) => u.username === username)) return send(res, 400, { error: 'اسم المستخدم موجود بالفعل' })
         if (!bodyRow.password || String(bodyRow.password).length < 6) return send(res, 400, { error: 'كلمة المرور 6 أحرف على الأقل' })
-        if (!['admin', 'doctor', 'reception', 'accountant', 'employee'].includes(bodyRow.role)) return send(res, 400, { error: 'دور غير صالح' })
+        if (!(db.roles || []).some((r) => r.id === bodyRow.role)) return send(res, 400, { error: 'دور غير صالح' })
         const { salt, hash } = hashPassword(bodyRow.password)
         const nu = {
           username, salt, hash, role: bodyRow.role, name: String(bodyRow.name || username),
@@ -1349,7 +1434,7 @@ async function handleApi(req, res, url) {
       return send(res, 200, row)
     }
     if ((req.method === 'PATCH' || req.method === 'PUT') && id) {
-      if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
+      if (!can(user, collection, false, 'edit')) return send(res, 403, { error: 'غير مصرح' })
       const row = db[collection].find((r) => String(rowId(collection, r)) === id)
       if (!row) return send(res, 404, { error: 'غير موجود' })
       if (user.role === 'employee') {
@@ -1389,8 +1474,13 @@ async function handleApi(req, res, url) {
       return send(res, 200, row)
     }
     if (req.method === 'DELETE' && id) {
-      if (!can(user, collection, true)) return send(res, 403, { error: 'غير مصرح' })
+      if (!can(user, collection, false, 'del')) return send(res, 403, { error: 'غير مصرح' })
       if (user.role === 'employee') return send(res, 403, { error: 'غير مصرح' })
+      if (collection === 'roles') {
+        const role = (db.roles || []).find((r) => r.id === id)
+        if (role && role.system) return send(res, 400, { error: 'لا يمكن حذف دور أساسي' })
+        if (db.users.some((u) => u.role === id)) return send(res, 400, { error: 'الدور مسند لمستخدمين — انقلهم لدور آخر أولاً' })
+      }
       if (collection === 'users' && id === 'admin') return send(res, 400, { error: 'لا يمكن حذف حساب المدير' })
       const i = db[collection].findIndex((r) => String(rowId(collection, r)) === id)
       if (i < 0) return send(res, 404, { error: 'غير موجود' })

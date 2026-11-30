@@ -65,6 +65,7 @@ export default function OrdersTab() {
       </div>
 
       <ListToolbar
+        page="orders"
         q={q} setQ={setQ} placeholder="ابحث برقم الطلب أو اسم المريض أو الفحص"
         chips={['الكل', ...FLOW].map((s) => ({ label: s, active: filter === s, onClick: () => setFilter(s) }))}
         exportName={`orders-${new Date().toISOString().slice(0, 10)}`} exportTitle="طلبات التحاليل والأشعة"

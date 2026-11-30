@@ -35,6 +35,7 @@ export default function VisitsTab({ user }) {
       </div>
 
       <ListToolbar
+        page="visits"
         q={q} setQ={setQ} placeholder="ابحث باسم المريض أو رقم الملف أو الطبيب أو التشخيص"
         exportName={`visits-${new Date().toISOString().slice(0, 10)}`} exportTitle="الزيارات الطبية"
         exportHeaders={['الزيارة', 'التاريخ', 'المريض', 'رقم الملف', 'الطبيب', 'التخصص', 'المرحلة', 'المبلغ', 'الحالة']}

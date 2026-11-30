@@ -34,6 +34,7 @@ import KpisTab from './tabs/Kpis'
 import ClaimsTab from './tabs/Claims'
 import QueueTab from './tabs/Queue'
 import AuditTab from './tabs/Audit'
+import RolesTab from './tabs/Roles'
 
 const TABS = [
   { id: 'appointments', label: 'المواعيد', icon: CalendarDays, roles: ['admin', 'reception', 'doctor'], C: AppointmentsTab },
@@ -58,6 +59,7 @@ const TABS = [
   { id: 'kpis', label: 'لوحة المؤشرات', icon: Gauge, roles: ['admin', 'accountant'], C: KpisTab },
   { id: 'myhr', label: 'ملفي الوظيفي', icon: IdCard, roles: ['admin', 'doctor', 'reception', 'accountant', 'employee'], C: MyHRTab },
   { id: 'users', label: 'المستخدمون', icon: UserCog, roles: ['admin'], C: UsersTab },
+  { id: 'roles', label: 'الأدوار والصلاحيات', icon: ShieldCheck, roles: ['admin'], C: RolesTab },
   { id: 'audit', label: 'سجل التدقيق', icon: ScrollText, roles: ['admin'], C: AuditTab },
   { id: 'settings', label: 'الإعدادات', icon: SettingsIcon, roles: ['admin'], C: SettingsTab },
 ]
@@ -89,9 +91,22 @@ export default function Staff() {
   }
   if (!user) return <Login onLogin={(u) => { setSessionUser(u); setUser(u) }} />
 
+  const PAGE_OF_TAB = {
+    appointments: 'bookings', queue: 'bookings', visits: 'visits', orders: 'orders', invoices: 'invoices',
+    claims: 'claims', accounting: 'journal', commissions: 'commissions', pharmacy: 'pharmacy', purchases: 'purchases',
+    inventory: 'moves', patients: 'patients', employees: 'employees', fingerprint: 'attendance', attendance: 'shifts',
+    payroll: 'payroll', leaves: 'leaves', messages: 'messages', reports: 'reports', kpis: 'reports',
+    myhr: 'myhr', users: 'users', roles: 'roles', audit: 'audit', settings: 'settings',
+  }
   const tabs = TABS.filter((t) => {
     if (user.role === 'employee') return t.id === 'myhr'
-    return t.roles.includes(user.role) && moduleOn(t.id)
+    if (!moduleOn(t.id)) return false
+    if (user.perms) {
+      const page = PAGE_OF_TAB[t.id] || t.id
+      const set = user.perms[page] || user.perms['*']
+      return !!(set && set.view)
+    }
+    return t.roles.includes(user.role)
   })
   const active = tabs.find((t) => t.id === tab) || tabs[0]
   const ActiveC = active.C

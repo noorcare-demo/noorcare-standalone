@@ -91,6 +91,7 @@ export default function AppointmentsTab({ user }) {
           <h3 className="font-display font-bold text-primary mb-3">حجوزات يوم {selected}</h3>
           <div className="mb-3">
             <ListToolbar
+        page="bookings"
               q={q} setQ={setQ} placeholder="ابحث باسم المريض أو الجوال أو رقم الحجز"
               exportName={`bookings-${selected}`} exportTitle={`حجوزات ${selected}`}
               exportHeaders={['الحجز', 'المريض', 'الجوال', 'التاريخ', 'الوقت', 'العيادة', 'الطبيب', 'الحالة']}

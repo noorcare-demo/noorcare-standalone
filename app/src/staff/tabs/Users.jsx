@@ -14,6 +14,7 @@ export default function UsersTab({ user }) {
   const [error, setError] = useState('')
 
   const load = () => db.list('users').then(setRows).catch(() => setRows([]))
+      db.list('roles').then(setRoles).catch(() => {})
   useEffect(() => { load(); db.list('employees').then(setEmployees).catch(() => {}) }, [])
 
   async function patch(username, p) {
@@ -48,7 +49,7 @@ export default function UsersTab({ user }) {
                 <Td className="font-bold">{u.name}</Td>
                 <Td>
                   <Select value={u.role} onChange={(e) => patch(u.username, { role: e.target.value })} className="!py-1 !px-2 text-xs w-auto inline-block">
-                    {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    {(roles.length ? roles : Object.entries(ROLE_LABEL).map(([k, v]) => ({ id: k, name: v }))).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                   </Select>
                 </Td>
                 <Td className="text-xs">{u.empId ? `${u.empId}` : '—'}</Td>
@@ -84,6 +85,7 @@ export default function UsersTab({ user }) {
 
 function NewUser({ employees, onClose, onSaved }) {
   const [form, setForm] = useState({ username: '', name: '', role: 'employee', empId: '', password: '' })
+  const [roles, setRoles] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
@@ -106,7 +108,7 @@ function NewUser({ employees, onClose, onSaved }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="الدور / الصلاحية" required>
             <Select value={form.role} onChange={set('role')}>
-              {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {(roles.length ? roles : Object.entries(ROLE_LABEL).map(([k, v]) => ({ id: k, name: v }))).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </Select>
           </Field>
           <Field label="مرتبط بموظف (للملف الوظيفي)">

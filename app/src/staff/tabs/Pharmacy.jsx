@@ -114,6 +114,7 @@ export default function PharmacyTab() {
       )}
 
       <ListToolbar
+        page="pharmacy"
         q={q} setQ={setQ} placeholder="ابحث بالصنف أو الكود أو الباركود"
         filters={[{ key: 'category', options: [...new Set(rows.map((p) => p.category).filter(Boolean))] }]}
         value={f} onChange={(k, v) => (k ? setF({ ...f, [k]: v }) : setF({}))}

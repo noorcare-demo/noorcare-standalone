@@ -39,6 +39,7 @@ export default function EmployeesTab() {
       </div>
 
       <ListToolbar
+        page="employees"
         q={q} setQ={setQ} placeholder="ابحث بالاسم أو الكود أو الوظيفة أو الهاتف"
         filters={[{ key: 'department', options: depts.filter((d) => d !== 'الكل') }]}
         value={dept === 'الكل' ? {} : { department: dept }} onChange={(k, v) => (k ? setDept(v) : setDept('الكل'))}

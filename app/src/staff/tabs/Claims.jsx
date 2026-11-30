@@ -122,6 +122,7 @@ export default function ClaimsTab() {
         دورة التأمين كاملة بمحاكاة واضحة: حصة المريض تُحصَّل عند الدفع، وحصة الشركة تتحول لمطالبة (نفيس) ثم قرار الشركة (اعتماد/جزئي/رفض) ثم تسجيل التحويل البنكي الذي يسدد الذمة في حساب 1130 تلقائياً.
       </div>
       <ListToolbar
+        page="claims"
         q={q} setQ={setQ} placeholder="ابحث برقم المطالبة أو اسم المريض أو الشركة"
         chips={[{ label: "موافقة مسبقة", active: kind === "موافقة مسبقة", onClick: () => setKind("موافقة مسبقة") }, { label: "مطالبة", active: kind === "مطالبة", onClick: () => setKind("مطالبة") }]}
         exportName={`claims-${kind}`} exportTitle={`${kind}`}

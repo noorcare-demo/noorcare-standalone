@@ -31,6 +31,7 @@ export default function PatientsTab({ user }) {
       </div>
 
       <ListToolbar
+        page="patients"
         q={q} setQ={setQ} placeholder="ابحث بالاسم أو رقم الملف أو الهاتف أو الهوية"
         filters={[
           { key: 'insurer', options: ['نقدي', 'التعاونية', 'بوبا العربية', 'ميدغلف', 'الراجحي تكافل', 'ملاذ'] },

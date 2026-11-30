@@ -5,6 +5,7 @@ import { computeCommissions } from '../../lib/commissions'
 import { getSettings } from '../../lib/settings'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Empty, Spinner, Modal, TableWrap, Th, Td, money } from '../ui'
+import { can } from '../../lib/session'
 
 export default function PayrollTab() {
   const [rows, setRows] = useState(null)
@@ -41,6 +42,7 @@ export default function PayrollTab() {
   async function runPayroll() {
     setBusy(true); setError('')
     try {
+      if (!can('pay', 'payroll')) throw new Error('لا تملك صلاحية ترحيل المرتبات')
       await db.action('payroll-run', { month: nextMonth })
       await load()
       setMonth(nextMonth)
@@ -70,6 +72,7 @@ export default function PayrollTab() {
       {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
 
       <ListToolbar
+        page="payroll"
         q={q} setQ={setQ} placeholder="ابحث باسم الموظف أو الكود"
         exportName={`payroll-${month || ''}`} exportTitle={`مسير مرتبات ${month || ''}`}
         exportHeaders={['القسيمة', 'الكود', 'الاسم', 'الأساسي', 'البدلات', 'الإجمالي', 'التأمينات (الموظف)', 'الخصومات', 'الصافي', 'حصة المنشأة']}

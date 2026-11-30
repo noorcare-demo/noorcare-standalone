@@ -3,6 +3,7 @@ import { Plus, Send, PackageCheck, FileText, CheckCircle2, Truck, Users2 } from 
 import { db } from '../../lib/api'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea, TableWrap, Th, Td, money } from '../ui'
+import { can } from '../../lib/session'
 
 const PO_BADGE_NOTE = { 'مسودة': 'bg-slate-100 text-slate-600', 'مرسل': 'bg-sky-50 text-sky-700', 'مستلم جزئياً': 'bg-amber-50 text-amber-700', 'مستلم': 'bg-emerald-50 text-emerald-700', 'ملغي': 'bg-red-50 text-red-600' }
 
@@ -37,7 +38,15 @@ export default function PurchasesTab() {
   }
   useEffect(() => { load() }, [])
 
-  const openBills = useMemo(() => (orders || []).filter((p) => p.billStatus === 'مفوتر').reduce((s, p) => s + (p.billTotal || 0), 0), [orders])
+  // المستحق للموردين = الفواتير المفتوحة + المتبقي على الفواتير المدفوعة جزئياً
+  const openBills = useMemo(() => (orders || []).reduce((s, p) => {
+    if (p.billStatus === 'مفوتر') return s + (Number(p.billTotal) || 0)
+    if (p.billStatus === 'مدفوع جزئياً') {
+      const due = p.dueAmount != null ? Number(p.dueAmount) : (Number(p.billTotal) || 0) - (Number(p.paidAmount) || 0)
+      return s + Math.max(0, due)
+    }
+    return s
+  }, 0), [orders])
   const monthSpend = useMemo(() => (orders || []).filter((p) => p.billTotal).reduce((s, p) => s + p.billTotal, 0), [orders])
 
   if (!orders) return <Spinner />
@@ -64,6 +73,7 @@ export default function PurchasesTab() {
       </div>
 
       <ListToolbar
+        page="purchases"
         q={q} setQ={setQ} placeholder={view === 'orders' ? 'ابحث برقم الأمر أو المورد' : 'ابحث باسم المورد أو الهاتف'}
         filters={view === 'orders' ? [{ key: 'billStatus', options: ['مفوتر', 'غير مفوتر', 'مدفوع'] }] : []}
         value={f} onChange={(k, v) => (k ? setF({ ...f, [k]: v }) : setF({}))}
@@ -157,10 +167,10 @@ export default function PurchasesTab() {
                   </Td>
                   <Td>
                     <div className="flex gap-1 flex-wrap">
-                      {po.status === 'مسودة' && <Btn size="sm" variant="secondary" onClick={() => act('po-send', po.poId)}><Send size={13} /> إرسال</Btn>}
+                      {po.status === 'مسودة' && can('edit', 'purchases') && <Btn size="sm" variant="secondary" onClick={() => act('po-send', po.poId)}><Send size={13} /> إرسال</Btn>}
                       {['مرسل', 'مستلم جزئياً'].includes(po.status) && <Btn size="sm" variant="secondary" onClick={() => setReceive(po)}><PackageCheck size={13} /> استلام</Btn>}
-                      {['مستلم جزئياً', 'مستلم'].includes(po.status) && !po.billId && <Btn size="sm" onClick={() => act('po-bill', po.poId)}><FileText size={13} /> فاتورة مورد</Btn>}
-                      {po.billId && po.billStatus !== 'مدفوع' && (
+                      {['مستلم جزئياً', 'مستلم'].includes(po.status) && !po.billId && can('add', 'purchases') && <Btn size="sm" onClick={() => act('po-bill', po.poId)}><FileText size={13} /> فاتورة مورد</Btn>}
+                      {po.billId && po.billStatus !== 'مدفوع' && can('pay', 'purchases') && (
                         <Btn size="sm" variant="success" onClick={() => {
                           setPayErr('')
                           setPaying(po)

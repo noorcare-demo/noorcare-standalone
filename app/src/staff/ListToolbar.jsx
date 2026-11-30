@@ -4,13 +4,16 @@ import { Download } from 'lucide-react'
 import { Btn, Input, Select } from './ui'
 import { clinic } from '../lib/clinic'
 import { exportCsv, exportPdf } from '../lib/export'
+import { can } from '../lib/session'
 
 export default function ListToolbar({
   q, setQ, placeholder = 'ابحث…',
   filters = [], value = {}, onChange = () => {},
   chips = [], extra,
-  exportName, exportTitle, exportHeaders, exportRows,
+  exportName, exportTitle, exportHeaders, exportRows, page,
 }) {
+  const canExport = !page || can('export', page)
+  const canPrint = !page || can('print', page)
   const activeKeys = Object.keys(value).filter((k) => value[k] && value[k] !== 'الكل')
   return (
     <div className="rounded-2xl border border-primary/10 bg-white p-2.5 flex flex-wrap items-center gap-2">
@@ -37,7 +40,7 @@ export default function ListToolbar({
       {activeKeys.length > 0 && (
         <button onClick={() => onChange(null, null)} className="text-[11px] text-primary/50 hover:text-primary flex items-center gap-1"><X size={12} /> مسح الفلاتر</button>
       )}
-      {exportRows && (
+      {exportRows && (canExport || canPrint) && (
         <div className="flex gap-1.5 ms-auto">
           <Btn size="sm" variant="ghost" onClick={() => exportCsv(exportName || 'export', exportHeaders || [], exportRows)}><Download size={13} /> Excel</Btn>
           <Btn size="sm" variant="ghost" onClick={() => exportPdf(exportTitle || 'تقرير', exportHeaders || [], exportRows, clinic(), new Date().toISOString().slice(0, 10))}><Printer size={13} /> PDF</Btn>

@@ -12,6 +12,7 @@ import ListToolbar, { applyFilters } from '../ListToolbar'
 import { printInvoiceWithQR } from '../../lib/print'
 import PatientPicker from '../PatientPicker'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
+import { can } from '../../lib/session'
 
 export default function InvoicesTab() {
   const [rows, setRows] = useState(null)
@@ -64,6 +65,7 @@ export default function InvoicesTab() {
       </div>
 
       <ListToolbar
+        page="invoices"
         q={q} setQ={setQ} placeholder="ابحث برقم الفاتورة أو اسم المريض أو رقم الملف"
         chips={['الكل', 'مدفوعة', 'غير مدفوعة', 'نقدي', 'تأمين'].map((f) => ({ label: f, active: filter === f, onClick: () => setFilter(f) }))}
         exportName={`invoices-${new Date().toISOString().slice(0, 10)}`} exportTitle="قائمة الفواتير"
@@ -99,7 +101,7 @@ export default function InvoicesTab() {
                 <Td>
                   <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                     <Btn size="sm" variant="ghost" onClick={() => setView(i)}><Printer size={13} /></Btn>
-                    {i.status !== 'مدفوعة' && <Btn size="sm" variant="success" onClick={() => setPaying(i)}><Check size={13} /> تحصيل</Btn>}
+                    {i.status !== 'مدفوعة' && can('pay', 'invoices') && <Btn size="sm" variant="success" onClick={() => setPaying(i)}><Check size={13} /> تحصيل</Btn>}
                   </div>
                 </Td>
               </tr>
