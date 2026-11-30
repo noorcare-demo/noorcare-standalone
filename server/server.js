@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '0.0.0.0'
 const COLLECTIONS = ['patients', 'visits', 'orders', 'pharmacy', 'payroll', 'leaves',
   'employees', 'insurers', 'messages', 'bookings', 'invoices', 'accounts', 'journal', 'expenses',
   'suppliers', 'purchases', 'locations', 'moves',
-  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts', 'claims', 'audit', 'docschedule', 'notifications']
+  'settings', 'users', 'commissions', 'tickets', 'attendance', 'shifts', 'claims', 'audit', 'docschedule', 'notifications', 'attlog']
 
 let db = null
 
@@ -81,6 +81,7 @@ function seedUsers() {
     mk('reception', process.env.RECEPTION_PASSWORD || 'reception123', 'reception', 'عبدالله الشهراني', 'EMP-018'),
     mk('accountant', process.env.ACCOUNTANT_PASSWORD || 'accountant123', 'accountant', 'كوثر السبيعي', 'EMP-019'),
     mk('employee', process.env.EMPLOYEE_PASSWORD || 'employee123', 'employee', 'مروة الأنصاري', 'EMP-014'),
+    mk('hr', process.env.HR_PASSWORD || 'hr123', 'hr', 'نورة القحطاني', 'EMP-012'),
   ]
 }
 
@@ -120,7 +121,7 @@ const ID_RULES = {
   accounts: ['code', 'A', 4],
   suppliers: ['supId', 'SUP-', 3], purchases: ['poId', 'PO-', 4],
   locations: ['locId', 'LOC-', 2], moves: ['mvId', 'MV-', 5],
-  tickets: ['ticketId', 'TK-', 3], attendance: ['id', 'AT-', 5], shifts: ['shiftId', 'SH-', 2],
+  tickets: ['ticketId', 'TK-', 3], attendance: ['id', 'AT-', 5], attlog: ['id', 'PCH-', 4], shifts: ['shiftId', 'SH-', 2],
   claims: ['claimId', 'CLM-', 3], docschedule: ['id', 'DS-', 2],
 }
 
@@ -151,7 +152,7 @@ const ACL = {
   reception: {
     patients: 'rw', bookings: 'rw', visits: 'rw', invoices: 'rw',
     messages: 'r', orders: 'r', insurers: 'r', pharmacy: 'r', employees: 'r',
-    moves: 'r', locations: 'r', settings: 'r', claims: 'rw', docschedule: 'r', notifications: 'r',
+    moves: 'r', locations: 'r', settings: 'r', claims: 'rw', docschedule: 'r', notifications: 'r', attlog: 'r',
   },
   doctor: {
     visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r',
@@ -161,11 +162,15 @@ const ACL = {
     accounts: 'r', journal: 'r', expenses: 'rw', invoices: 'r', payroll: 'r',
     employees: 'r', patients: 'r', visits: 'r', orders: 'r', insurers: 'r',
     purchases: 'rw', suppliers: 'rw', moves: 'r', locations: 'r', pharmacy: 'r',
-    settings: 'r', claims: 'rw', docschedule: 'r', notifications: 'r',
+    settings: 'r', claims: 'rw', docschedule: 'r', notifications: 'r', attlog: 'r',
   },
   employee: {
     settings: 'r', employees: 'r', leaves: 'rw', tickets: 'rw',
-    payroll: 'r', attendance: 'r', commissions: 'r',
+    payroll: 'r', attendance: 'r', commissions: 'r', attlog: 'r',
+  },
+  hr: {
+    employees: 'r', attendance: 'r', attlog: 'r', shifts: 'rw', leaves: 'r',
+    payroll: 'r', settings: 'r', notifications: 'r', docschedule: 'r',
   },
 }
 
@@ -189,6 +194,7 @@ const ACTION_ROLES = {
   'claim-submit-nphies': ['admin', 'reception', 'accountant'],
   'claim-insurer-decision': ['admin', 'reception', 'accountant'],
   'claim-remittance': ['admin', 'reception', 'accountant'],
+  'fingerprint-punch': ['admin', 'reception', 'accountant', 'employee', 'doctor', 'hr'],
   'po-send': ['admin', 'accountant'],
   'po-receive': ['admin', 'accountant'],
   'po-bill': ['admin', 'accountant'],
@@ -738,6 +744,50 @@ function runAction(name, body, user) {
     c.simulated = true
     saveDb()
     return [200, c]
+  }
+
+  if (name === 'fingerprint-punch') {
+    // محاكاة جهاز البصمة: تسجيل حضور/انصراف، يغذي سجل الحضور الشهري وخصومات المرتبات
+    const emp = db.employees.find((x) => x.empId === String(body.empId || ''))
+    if (!emp) return [404, { error: 'الموظف غير موجود' }]
+    if (!Array.isArray(db.attlog)) db.attlog = []
+    const now = new Date(Date.now() + 3 * 3600e3) // توقيت الرياض
+    const today = now.toISOString().slice(0, 10)
+    const month = today.slice(0, 7)
+    const hhmm = now.toISOString().slice(11, 16)
+    const open = db.attlog.find((r) => r.empId === emp.empId && r.date === today && !r.out)
+    if (open) {
+      open.out = hhmm
+      const [ih, im] = open.in.split(':').map(Number)
+      const [oh, om] = hhmm.split(':').map(Number)
+      open.hours = Math.round(((oh * 60 + om) - (ih * 60 + im)) / 6) / 10
+      saveDb()
+      return [200, { type: 'انصراف', row: open, simulated: true }]
+    }
+    const shift = (db.shifts || [])[0] || { from: '09:00', graceMinutes: 10 }
+    const [sh, sm] = String(shift.from || '09:00').split(':').map(Number)
+    const [ih2, im2] = hhmm.split(':').map(Number)
+    const [eh, em] = String(shift.to || '17:00').split(':').map(Number)
+    const afterShift = (ih2 * 60 + im2) > (eh * 60 + em)
+    const late = afterShift ? 0 : Math.max(0, (ih2 * 60 + im2) - (sh * 60 + sm) - (Number(shift.graceMinutes) || 0))
+    const row = {
+      id: nextId(db.attlog, 'id', 'PCH-', 4),
+      empId: emp.empId, name: emp.name, date: today, in: hhmm, out: null,
+      lateMinutes: late, method: 'بصمة (محاكاة)', simulated: true,
+      createdAt: new Date().toISOString(),
+    }
+    db.attlog.push(row)
+    // تحديث السجل الشهري الذي يتغذى منه مسير المرتبات
+    if (!Array.isArray(db.attendance)) db.attendance = []
+    let att = db.attendance.find((a) => a.empId === emp.empId && a.month === month)
+    if (!att) {
+      att = { id: nextId(db.attendance, 'id', 'AT-', 5), empId: emp.empId, name: emp.name, month, lateCount: 0, lateMinutes: 0, absenceDays: 0, createdAt: new Date().toISOString() }
+      db.attendance.push(att)
+    }
+    if (late > 0) { att.lateCount = (att.lateCount || 0) + 1; att.lateMinutes = (att.lateMinutes || 0) + late }
+    if (afterShift) row.afterShift = true
+    saveDb()
+    return [200, { type: 'حضور', row, lateMinutes: late, afterShift, simulated: true }]
   }
 
   if (name === 'pay-invoice') {

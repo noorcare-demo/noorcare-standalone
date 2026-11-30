@@ -7,6 +7,7 @@ import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, TableWrap, Th, T
 export default function AttendanceTab() {
   const [shifts, setShifts] = useState(null)
   const [attendance, setAttendance] = useState([])
+  const [attlog, setAttlog] = useState([])
   const [employees, setEmployees] = useState([])
   const [settings, setSettings] = useState(null)
   const [showShift, setShowShift] = useState(false)
@@ -16,6 +17,7 @@ export default function AttendanceTab() {
   const load = () => {
     Promise.all([db.list('shifts'), db.list('attendance'), db.list('employees'), db.list('settings')])
       .then(([sh, at, em, st]) => { setShifts(sh); setAttendance(at); setEmployees(em); setSettings(st[0]) })
+    db.list('attlog').then((r) => setAttlog(r.sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || ''))))).catch(() => {})
       .catch(() => setShifts([]))
   }
   useEffect(() => { load() }, [])
@@ -118,6 +120,30 @@ export default function AttendanceTab() {
           </tbody>
         </TableWrap>
         {rows.length === 0 && <Empty text="لا يوجد سجل حضور لهذا الشهر" />}
+      </Card>
+
+      <div className="flex items-center justify-between">
+        <h3 className="font-bold text-primary">سجل البصمة اليومي (محاكاة جهاز البصمة)</h3>
+      </div>
+      <Card>
+        <TableWrap>
+          <thead><tr className="border-b border-primary/10 bg-primary/3">
+            <Th>الموظف</Th><Th>التاريخ</Th><Th>حضور</Th><Th>انصراف</Th><Th>التأخير</Th><Th>الطريقة</Th>
+          </tr></thead>
+          <tbody>
+            {attlog.map((r) => (
+              <tr key={r.id} className="border-b border-primary/5">
+                <Td className="font-bold">{r.name}</Td>
+                <Td dir="ltr">{r.date}</Td>
+                <Td dir="ltr">{r.in}</Td>
+                <Td dir="ltr">{r.out || '—'}</Td>
+                <Td>{r.lateMinutes > 0 ? <span className="text-amber-700 font-bold">{r.lateMinutes} دقيقة</span> : '—'}</Td>
+                <Td className="text-xs text-primary/50">{r.method}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </TableWrap>
+        {attlog.length === 0 && <Empty text="لا توجد بصمات مسجلة — تُسجل من شاشة «بصمة الحضور»" />}
       </Card>
 
       {showShift && <NewShift onClose={() => setShowShift(false)} onSaved={() => { setShowShift(false); load() }} />}

@@ -4,8 +4,7 @@ import {
   CalendarDays, Stethoscope, FlaskConical, Receipt, Pill, Users, Wallet,
   CalendarOff, UserRound, Inbox, BarChart3, LogOut, Home, Loader2, Lock, Calculator,
   ShoppingCart, Boxes, Percent, UserCog, Settings as SettingsIcon, Clock3, IdCard,
-  Gauge, ShieldCheck, ListOrdered, ScrollText,
-} from 'lucide-react'
+  Gauge, ShieldCheck, ListOrdered, ScrollText, Fingerprint } from 'lucide-react'
 import { auth, db } from '../lib/api'
 import { applySettings, moduleOn } from '../lib/settings'
 import { CLINIC } from '../data/clinic'
@@ -27,6 +26,7 @@ import CommissionsTab from './tabs/Commissions'
 import UsersTab from './tabs/Users'
 import SettingsTab from './tabs/Settings'
 import AttendanceTab from './tabs/Attendance'
+import FingerprintTab from './tabs/Fingerprint'
 import MyHRTab from './tabs/MyHR'
 import KpisTab from './tabs/Kpis'
 import ClaimsTab from './tabs/Claims'
@@ -47,7 +47,8 @@ const TABS = [
   { id: 'inventory', label: 'المخزون', icon: Boxes, roles: ['admin', 'accountant', 'reception'], C: InventoryTab },
   { id: 'patients', label: 'المرضى', icon: UserRound, roles: ['admin', 'reception', 'doctor'], C: PatientsTab },
   { id: 'employees', label: 'الموظفون', icon: Users, roles: ['admin'], C: EmployeesTab },
-  { id: 'attendance', label: 'المناوبات والحضور', icon: Clock3, roles: ['admin'], C: AttendanceTab },
+  { id: 'fingerprint', label: 'بصمة الحضور', icon: Fingerprint, roles: ['admin', 'reception', 'employee', 'hr', 'accountant'], C: FingerprintTab },
+  { id: 'attendance', label: 'المناوبات والحضور', icon: Clock3, roles: ['admin', 'hr'], C: AttendanceTab },
   { id: 'payroll', label: 'المرتبات', icon: Wallet, roles: ['admin'], C: PayrollTab },
   { id: 'leaves', label: 'الإجازات والتذاكر', icon: CalendarOff, roles: ['admin'], C: LeavesTab },
   { id: 'messages', label: 'الرسائل', icon: Inbox, roles: ['admin', 'reception'], C: MessagesTab },
@@ -94,7 +95,7 @@ export default function Staff() {
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-primary text-white shadow-lg sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-3">
           <div className="font-display font-bold text-lg">{CLINIC.name}</div>
           <span className="text-white/50 text-xs hidden sm:inline">لوحة الموظفين</span>
           <div className="ms-auto flex items-center gap-2">
@@ -120,7 +121,7 @@ export default function Staff() {
           })}
         </nav>
       </header>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-4 py-4 sm:py-6">
         <ActiveC user={user} />
       </main>
     </div>

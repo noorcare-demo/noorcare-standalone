@@ -133,6 +133,7 @@ function PatientCard({ patient, onClose }) {
         <Info label="الهاتف" value={patient.phone} mono />
         <Info label="النوع / السن" value={`${patient.gender || '—'} · ${patient.age ?? '—'}`} />
         <Info label="التأمين" value={patient.insurer || 'نقدي'} />
+        <Info label="رقم الهوية/الإقامة" value={patient.nationalId || '—'} mono />
       </div>
       {patient.notes && <p className="text-xs text-primary/60 mb-4 bg-primary/4 rounded-xl p-3">{patient.notes}</p>}
       {invoices && invoices.length > 0 && (
@@ -163,11 +164,26 @@ function PatientCard({ patient, onClose }) {
           </tbody>
         </TableWrap>
       )}
+      <h4 className="font-display font-bold text-primary text-sm mt-5 mb-2">الوصفات الطبية</h4>
+      {!visits ? <Spinner /> : visits.filter((v) => (v.prescription || '').trim()).length === 0 ? <Empty text="لا توجد وصفات مسجلة" /> : (
+        <div className="space-y-2">
+          {visits.filter((v) => (v.prescription || '').trim()).sort((a, b) => b.date.localeCompare(a.date)).map((v) => (
+            <div key={v.visitId} className="rounded-xl bg-primary/[0.04] border border-primary/10 p-3 text-sm">
+              <div className="flex items-center gap-2 flex-wrap text-xs text-primary/50">
+                <span className="font-bold text-primary/70">{v.date}</span>
+                <span>{v.doctor}</span>
+                <span className="font-mono" dir="ltr">{v.visitId}</span>
+              </div>
+              <div className="mt-1 text-primary/85 leading-relaxed whitespace-pre-line">{v.prescription}</div>
+            </div>
+          ))}
+        </div>
+      )}
       <h4 className="font-display font-bold text-primary text-sm mt-5 mb-2">التحاليل والأشعة</h4>
       {!orders ? <Spinner /> : orders.length === 0 ? <Empty text="لا توجد طلبات معمل أو أشعة" /> : (
         <TableWrap>
           <thead><tr className="border-b border-primary/10 bg-primary/3">
-            <Th>الطلب</Th><Th>النوع</Th><Th>الفحص</Th><Th>الزيارة</Th><Th>الحالة</Th><Th>النتيجة</Th>
+            <Th>الطلب</Th><Th>النوع</Th><Th>الفحص</Th><Th>العضو</Th><Th>الحالة</Th><Th>النتيجة</Th>
           </tr></thead>
           <tbody>
             {orders.sort((a, b) => a.orderNo.localeCompare(b.orderNo)).map((o) => (
@@ -175,7 +191,7 @@ function PatientCard({ patient, onClose }) {
                 <Td className="font-mono text-xs">{o.orderNo}</Td>
                 <Td>{o.type}</Td>
                 <Td className="font-semibold">{o.test}</Td>
-                <Td className="font-mono text-xs">{o.visitId}</Td>
+                <Td>{o.bodyPart || '—'}</Td>
                 <Td><Badge>{o.status}</Badge></Td>
                 <Td className="max-w-[200px] truncate">{o.result || '—'}</Td>
               </tr>
