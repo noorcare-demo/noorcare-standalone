@@ -157,6 +157,7 @@ const ACL = {
   doctor: {
     visits: 'rw', orders: 'rw', patients: 'r', bookings: 'r', invoices: 'r',
     insurers: 'r', pharmacy: 'r', settings: 'r', claims: 'r', docschedule: 'r', notifications: 'r',
+    employees: 'r', leaves: 'r', tickets: 'r', payroll: 'r', commissions: 'r', attendance: 'r', attlog: 'r',
   },
   accountant: {
     accounts: 'r', journal: 'r', expenses: 'rw', invoices: 'r', payroll: 'r',
@@ -1268,6 +1269,30 @@ async function handleApi(req, res, url) {
     if (req.method === 'GET') {
       if (!can(user, collection, false)) return send(res, 403, { error: 'غير مصرح' })
       let rows = db[collection]
+      if (user.role === 'doctor') {
+        // الطبيب يرى مرضاه فقط (حسب زياراته وحجوزاته) وملفه الوظيفي فقط
+        const myMrns = new Set([
+          ...(db.visits || []).filter((v) => v.doctor === user.name).map((v) => v.mrn),
+          ...(db.bookings || []).filter((b) => b.doctor === user.name).map((b) => b.mrn),
+        ].filter(Boolean))
+        if (collection === 'patients') {
+          rows = rows.filter((p) => myMrns.has(p.mrn))
+        } else if (collection === 'invoices') {
+          // الطبيب لا يرى فواتير إلا لمرضاه، والواجهة تخفي الجانب المالي أصلاً
+          rows = rows.filter((i) => myMrns.has(i.mrn))
+        } else if (collection === 'visits') {
+          rows = rows.filter((v) => v.doctor === user.name)
+        } else if (collection === 'employees') {
+          rows = rows.filter((e) => e.empId === user.empId)
+        } else if (collection === 'orders') {
+          const mine = new Set((db.visits || []).filter((v) => v.doctor === user.name).map((v) => v.visitId))
+          rows = rows.filter((o) => mine.has(o.visitId))
+        } else if (['leaves', 'tickets', 'attendance', 'payroll', 'attlog'].includes(collection)) {
+          rows = rows.filter((r) => r.empId === user.empId)
+        } else if (collection === 'commissions') {
+          rows = rows.filter((r) => r.doctor === user.name)
+        }
+      }
       if (user.role === 'employee') {
         if (['leaves', 'tickets', 'attendance', 'payroll'].includes(collection)) rows = rows.filter((r) => r.empId === user.empId)
         else if (collection === 'employees') rows = rows.filter((r) => r.empId === user.empId)

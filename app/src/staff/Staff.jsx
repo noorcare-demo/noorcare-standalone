@@ -9,6 +9,7 @@ import { auth, db } from '../lib/api'
 import { applySettings, moduleOn } from '../lib/settings'
 import { CLINIC } from '../data/clinic'
 import { useClinic } from '../lib/clinic'
+import { setSessionUser } from '../lib/session'
 import AppointmentsTab from './tabs/Appointments'
 import VisitsTab from './tabs/Visits'
 import OrdersTab from './tabs/Orders'
@@ -77,6 +78,7 @@ export default function Staff() {
           if (s[0]) applySettings(s[0])
         } catch { /* الإعدادات الافتراضية تكفي */ }
         setUser(r.user)
+        setSessionUser(r.user)
       })
       .catch(() => setUser(null))
       .finally(() => setChecking(false))
@@ -85,7 +87,7 @@ export default function Staff() {
   if (checking) {
     return <div className="min-h-screen grid place-items-center text-primary"><Loader2 className="animate-spin" size={32} /></div>
   }
-  if (!user) return <Login onLogin={setUser} />
+  if (!user) return <Login onLogin={(u) => { setSessionUser(u); setUser(u) }} />
 
   const tabs = TABS.filter((t) => {
     if (user.role === 'employee') return t.id === 'myhr'

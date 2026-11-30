@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Printer, FileText, Receipt, Eye, Stethoscope, FlaskConical, Wallet } from 'lucide-react'
 import { db } from '../lib/api'
 import { clinic } from '../lib/clinic'
+import { isDoctor } from '../lib/session'
 import { printInvoiceWithQR, printStatement, printPatientSummary } from '../lib/print'
 import { CLINIC } from '../data/clinic'
 import { InvoiceView } from './tabs/Invoices'
@@ -19,6 +20,7 @@ export default function PatientCard({ patient, onClose }) {
     db.list('invoices', { mrn: patient.mrn }).then(setInvoices).catch(() => setInvoices([]))
   }, [patient.mrn])
 
+  const doctorView = isDoctor()
   const invTotal = (invoices || []).reduce((s, i) => s + i.total, 0)
   const invPaid = (invoices || []).filter((i) => i.status === 'مدفوعة').reduce((s, i) => s + i.total, 0)
   const prescriptions = (visits || []).filter((v) => (v.prescription || '').trim())
@@ -26,7 +28,7 @@ export default function PatientCard({ patient, onClose }) {
   return (
     <Modal title={`ملف المريض — ${patient.name}`} onClose={onClose} wide>
       {/* ثلاث مجموعات واضحة: بيانات المريض / الملخص المالي / إجراءات الملف */}
-      <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr_1fr] mb-5">
+      <div className={`grid gap-3 mb-5 ${doctorView ? '' : 'lg:grid-cols-[1.5fr_1fr_1fr]'}`}>
         <div className="rounded-2xl border border-primary/10 bg-primary/[0.03] p-3">
           <div className="text-[10px] font-bold text-primary/50 mb-2">بيانات المريض</div>
           <div className="grid grid-cols-2 gap-2">
@@ -39,7 +41,7 @@ export default function PatientCard({ patient, onClose }) {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
+        {!doctorView && <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
           <div className="text-[10px] font-bold text-emerald-800/70 mb-2 flex items-center gap-1"><Wallet size={12} /> الملخص المالي</div>
           <div className="space-y-1.5 text-sm">
             <Line k="إجمالي الفواتير" v={money(invTotal)} />
@@ -47,9 +49,9 @@ export default function PatientCard({ patient, onClose }) {
             <Line k="المتبقي" v={money(invTotal - invPaid)} tone={invTotal - invPaid > 0 ? 'text-red-600' : 'text-primary'} />
             <div className="text-[11px] text-emerald-800/60 pt-1">{(invoices || []).length} فاتورة مسجلة</div>
           </div>
-        </div>
+        </div>}
 
-        <div className="rounded-2xl border border-primary/15 bg-white p-3">
+        {!doctorView && <div className="rounded-2xl border border-primary/15 bg-white p-3">
           <div className="text-[10px] font-bold text-primary/50 mb-2 flex items-center gap-1"><Printer size={12} /> إجراءات وطباعة</div>
           <div className="space-y-2">
             <Btn size="sm" variant="secondary" className="w-full justify-center" disabled={!invoices}
@@ -65,12 +67,12 @@ export default function PatientCard({ patient, onClose }) {
               <Receipt size={13} /> آخر فاتورة
             </Btn>
           </div>
-        </div>
+        </div>}
       </div>
       {patient.notes && <p className="text-xs text-primary/60 mb-4 bg-primary/4 rounded-xl p-3">{patient.notes}</p>}
 
-      <h4 className="font-display font-bold text-primary text-sm mb-2">الفواتير</h4>
-      {!invoices ? <Spinner /> : invoices.length === 0 ? <Empty text="لا توجد فواتير" /> : (
+      {!doctorView && <h4 className="font-display font-bold text-primary text-sm mb-2">الفواتير</h4>}
+      {doctorView ? null : !invoices ? <Spinner /> : invoices.length === 0 ? <Empty text="لا توجد فواتير" /> : (
         <TableWrap>
           <thead><tr className="border-b border-primary/10 bg-primary/3">
             <Th>الفاتورة</Th><Th>التاريخ</Th><Th>النوع</Th><Th>الإجمالي</Th><Th>الحالة</Th><Th>إجراءات</Th>

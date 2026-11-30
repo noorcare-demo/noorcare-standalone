@@ -19,7 +19,11 @@ export default function MyHRTab({ user }) {
   const load = () => {
     if (!user.empId) { setMe(false); return }
     Promise.all([
-      db.list('employees'), db.list('leaves'), db.list('tickets'), db.list('payroll'), db.list('commissions'),
+      db.list('employees'),
+      db.list('leaves').catch(() => []),
+      db.list('tickets').catch(() => []),
+      db.list('payroll').catch(() => []),
+      db.list('commissions').catch(() => []),
     ]).then(([emps, lv, tk, pr, cm]) => {
       setMe(emps.find((e) => e.empId === user.empId) || false)
       setLeaves(lv.sort((a, b) => b.leaveId.localeCompare(a.leaveId)))
