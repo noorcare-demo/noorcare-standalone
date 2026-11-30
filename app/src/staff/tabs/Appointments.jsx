@@ -137,16 +137,32 @@ function NewBooking({ onClose, onSaved }) {
   const [form, setForm] = useState({ name: '', phone: '', specialtyId: SPECIALTIES[0].id, date: new Date().toISOString().slice(0, 10), time: SLOTS[0], notes: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [mode, setMode] = useState('existing') // existing | new
+  const [patients, setPatients] = useState(null)
+  const [pq, setPq] = useState('')
+  const [picked, setPicked] = useState(null)
   const spec = SPECIALTIES.find((s) => s.id === form.specialtyId)
+
+  useEffect(() => { db.list('patients').then(setPatients).catch(() => setPatients([])) }, [])
+
+  const matches = (patients || []).filter((pt) => {
+    if (!pq.trim()) return true
+    const q = pq.trim()
+    return pt.name.includes(q) || (pt.phone || '').includes(q) || (pt.nationalId || '').includes(q) || pt.mrn.includes(q)
+  }).slice(0, 6)
 
   async function save() {
     setError('')
-    if (!form.name.trim() || !form.phone.trim()) { setError('الاسم ورقم الهاتف مطلوبان'); return }
+    const name = mode === 'existing' ? (picked || {}).name || '' : form.name.trim()
+    const phone = mode === 'existing' ? (picked || {}).phone || '' : form.phone.trim()
+    if (mode === 'existing' && !picked) { setError('اختر المريض من القائمة'); return }
+    if (!name || !phone) { setError('الاسم ورقم الهاتف مطلوبان'); return }
     setBusy(true)
     try {
       await db.insert('bookings', {
         kind: 'clinic', service: `عيادة ${spec.name}`, doctor: spec.doctor, price: spec.price,
-        date: form.date, time: form.time, name: form.name.trim(), phone: form.phone.trim(),
+        date: form.date, time: form.time, name, phone,
+        ...(picked ? { mrn: picked.mrn } : {}),
         notes: form.notes.trim(),
       })
       onSaved()
@@ -159,8 +175,40 @@ function NewBooking({ onClose, onSaved }) {
   return (
     <Modal title="حجز موعد جديد" onClose={onClose}>
       <div className="space-y-3">
-        <Field label="اسم المريض" required><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Field label="رقم الهاتف" required><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} dir="ltr" /></Field>
+        <div className="grid grid-cols-2 gap-1 bg-primary/6 rounded-xl p-1 text-sm font-bold">
+          <button type="button" onClick={() => setMode('existing')} className={`rounded-lg py-1.5 transition ${mode === 'existing' ? 'bg-white text-primary shadow' : 'text-primary/50'}`}>مريض مسجل</button>
+          <button type="button" onClick={() => setMode('new')} className={`rounded-lg py-1.5 transition ${mode === 'new' ? 'bg-white text-primary shadow' : 'text-primary/50'}`}>مريض جديد</button>
+        </div>
+        {mode === 'existing' ? (
+          picked ? (
+            <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5">
+              <div>
+                <div className="font-bold text-sm text-emerald-900">{picked.name}</div>
+                <div className="text-[11px] text-emerald-700/70"><span className="font-mono">{picked.mrn}</span> · <span dir="ltr">{picked.phone}</span>{picked.nationalId ? <> · هوية <span dir="ltr">{picked.nationalId}</span></> : null}</div>
+              </div>
+              <Btn size="sm" variant="ghost" onClick={() => setPicked(null)}>تغيير</Btn>
+            </div>
+          ) : (
+            <Field label="ابحث بالاسم أو الهاتف أو رقم الهوية" required>
+              <Input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="مثال: سلطان أو 0555001003" autoFocus />
+              <div className="mt-1.5 rounded-xl border border-primary/10 divide-y divide-primary/6 max-h-44 overflow-y-auto">
+                {!patients ? <div className="p-3 text-center"><Spinner /></div> : matches.length === 0 ? (
+                  <div className="p-3 text-center text-xs text-primary/40">لا يوجد مريض مطابق — بدّل إلى "مريض جديد"</div>
+                ) : matches.map((pt) => (
+                  <button key={pt.mrn} type="button" onClick={() => setPicked(pt)} className="w-full text-start px-3 py-2 hover:bg-primary/4 transition">
+                    <div className="font-bold text-sm">{pt.name}</div>
+                    <div className="text-[11px] text-primary/50"><span className="font-mono">{pt.mrn}</span> · <span dir="ltr">{pt.phone}</span>{pt.nationalId ? <> · هوية <span dir="ltr">{pt.nationalId}</span></> : null}</div>
+                  </button>
+                ))}
+              </div>
+            </Field>
+          )
+        ) : (
+          <>
+            <Field label="اسم المريض" required><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="رقم الهاتف" required><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} dir="ltr" /></Field>
+          </>
+        )}
         <Field label="العيادة">
           <Select value={form.specialtyId} onChange={(e) => setForm({ ...form, specialtyId: e.target.value })}>
             {SPECIALTIES.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.doctor} ({egyptian(s.price)})</option>)}
