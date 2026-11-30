@@ -59,8 +59,8 @@ export default function InvoicesTab() {
             <button key={f} onClick={() => setFilter(f)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${filter === f ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}>{f}</button>
           ))}
-          <Btn onClick={() => setShowNew(true)} disabled={uninvoiced.length === 0}><Plus size={15} /> فاتورة من زيارة</Btn>
-          <Btn variant="secondary" onClick={() => setShowDirect(true)}><FilePlus2 size={15} /> فاتورة بدون زيارة</Btn>
+          {can('add','invoices') && <Btn onClick={() => setShowNew(true)} disabled={uninvoiced.length === 0}><Plus size={15} /> فاتورة من زيارة</Btn>}
+          {can('add','invoices') && <Btn variant="secondary" onClick={() => setShowDirect(true)}><FilePlus2 size={15} /> فاتورة بدون زيارة</Btn>}
         </div>
       </div>
 

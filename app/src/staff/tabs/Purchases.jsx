@@ -67,8 +67,8 @@ export default function PurchasesTab() {
             <button onClick={() => setView('suppliers')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === 'suppliers' ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}><Users2 size={13} /> الموردون ({suppliers.length})</button>
           </div>
           {view === 'orders'
-            ? <Btn onClick={() => setShowNew(true)} disabled={!suppliers.length}><Plus size={15} /> أمر شراء جديد</Btn>
-            : <Btn onClick={() => setShowSup(true)}><Plus size={15} /> مورد جديد</Btn>}
+            ? can('add','purchases') && <Btn onClick={() => setShowNew(true)} disabled={!suppliers.length}><Plus size={15} /> أمر شراء جديد</Btn>
+            : can('add','suppliers') && <Btn onClick={() => setShowSup(true)}><Plus size={15} /> مورد جديد</Btn>}
         </div>
       </div>
 
@@ -168,7 +168,7 @@ export default function PurchasesTab() {
                   <Td>
                     <div className="flex gap-1 flex-wrap">
                       {po.status === 'مسودة' && can('edit', 'purchases') && <Btn size="sm" variant="secondary" onClick={() => act('po-send', po.poId)}><Send size={13} /> إرسال</Btn>}
-                      {['مرسل', 'مستلم جزئياً'].includes(po.status) && <Btn size="sm" variant="secondary" onClick={() => setReceive(po)}><PackageCheck size={13} /> استلام</Btn>}
+                      {['مرسل', 'مستلم جزئياً'].includes(po.status) && can('edit','purchases') && <Btn size="sm" variant="secondary" onClick={() => setReceive(po)}><PackageCheck size={13} /> استلام</Btn>}
                       {['مستلم جزئياً', 'مستلم'].includes(po.status) && !po.billId && can('add', 'purchases') && <Btn size="sm" onClick={() => act('po-bill', po.poId)}><FileText size={13} /> فاتورة مورد</Btn>}
                       {po.billId && po.billStatus !== 'مدفوع' && can('pay', 'purchases') && (
                         <Btn size="sm" variant="success" onClick={() => {

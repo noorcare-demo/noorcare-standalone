@@ -22,7 +22,7 @@ export default function VisitsTab({ user }) {
   useEffect(() => { load() }, [])
 
   if (!rows) return <div className="py-12 text-center text-primary/40 text-sm">جارٍ التحميل…</div>
-  const canCreate = user.role !== 'doctor' || true // doctors can also start a visit in this demo
+  const canCreate = can('add', 'visits') // doctors can also start a visit in this demo
   const today = new Date().toISOString().slice(0, 10)
   const todays = rows.filter((v) => v.date === today)
 

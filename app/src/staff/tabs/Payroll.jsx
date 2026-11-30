@@ -64,9 +64,9 @@ export default function PayrollTab() {
             className="rounded-xl border border-primary/15 bg-white px-3 py-2 text-sm" dir="ltr">
             {months.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
-          <Btn onClick={runPayroll} disabled={busy || months.includes(nextMonth)}>
+          {can('add','payroll') && (<Btn onClick={runPayroll} disabled={busy || months.includes(nextMonth)}>
             <Play size={14} /> مسير مرتبات {nextMonth}
-          </Btn>
+          </Btn>)}
         </div>
       </div>
       {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}

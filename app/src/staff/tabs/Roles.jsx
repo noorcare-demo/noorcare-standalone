@@ -129,7 +129,7 @@ export default function RolesTab() {
               <span className="text-[11px] text-primary/40 font-mono" dir="ltr">{active.id}</span>
               <span className="text-[11px] text-primary/50">· {assigned(active)} مستخدم</span>
               <div className="ms-auto flex items-center gap-2">
-                {!active.system && <Btn variant="ghost" onClick={() => removeRole(active)}><Trash2 size={14} /> حذف الدور</Btn>}
+                {!active.system && can('del','roles') && <Btn variant="ghost" onClick={() => removeRole(active)}><Trash2 size={14} /> حذف الدور</Btn>}
                 {can('edit','roles') && (<Btn onClick={save}><Save size={14} /> حفظ الصلاحيات</Btn>)}
               </div>
             </div>

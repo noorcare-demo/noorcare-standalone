@@ -19,7 +19,8 @@ export default function PatientsTab({ user }) {
   useEffect(() => { load() }, [])
 
   if (!rows) return <Spinner />
-  const canEdit = user.role !== 'doctor'
+  const canEdit = user.role !== 'doctor' && can('edit', 'patients')
+  const canAdd = user.role !== 'doctor' && can('add', 'patients')
   const filtered = applyFilters(rows, q, f, (p) => `${p.name || ''} ${p.mrn || ''} ${p.phone || ''} ${p.nationalId || ''} ${p.insurer || ''}`)
 
   return (
@@ -27,7 +28,7 @@ export default function PatientsTab({ user }) {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-xl text-primary">المرضى <span className="text-sm text-primary/50">({rows.length})</span></h2>
         <div className="flex gap-2 items-center">
-          {canEdit && <Btn onClick={() => setEdit('new')}><Plus size={15} /> مريض جديد</Btn>}
+          {canAdd && <Btn onClick={() => setEdit('new')}><Plus size={15} /> مريض جديد</Btn>}
         </div>
       </div>
 

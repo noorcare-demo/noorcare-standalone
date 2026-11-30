@@ -106,7 +106,7 @@ export default function ClaimsTab() {
               </button>
             ))}
           </div>
-          <Btn size="sm" variant="secondary" onClick={() => { setEligResult(null); setEligOpen(true) }}><ScanSearch size={14} /> فحص أهلية (نفيس)</Btn>
+          {can('edit','claims') && <Btn size="sm" variant="secondary" onClick={() => { setEligResult(null); setEligOpen(true) }}><ScanSearch size={14} /> فحص أهلية (نفيس)</Btn>}
           {can('add','claims') && (<Btn size="sm" onClick={() => setAdding(true)}><Plus size={14} /> {kind === 'موافقة مسبقة' ? 'طلب موافقة' : 'مطالبة جديدة'}</Btn>)}
         </div>
       </div>
@@ -162,13 +162,13 @@ export default function ClaimsTab() {
                         {can('approve','claims') && (<Btn size="sm" variant="danger" onClick={() => setStatus(c, 'مرفوضة')}>رفض</Btn>)}
                       </>
                     )}
-                    {!c.nphiesRef && (
+                    {!c.nphiesRef && can('edit','claims') && (
                       <Btn size="sm" variant="secondary" onClick={() => submitNphies(c)}><Send size={12} /> إرسال لنفيس</Btn>
                     )}
-                    {c.kind === 'مطالبة' && c.status === 'مقدمة' && (
+                    {c.kind === 'مطالبة' && c.status === 'مقدمة' && can('approve','claims') && (
                       <Btn size="sm" variant="secondary" onClick={() => { setDeciding(c); setDecAmt(''); setDecNote('') }}>قرار التأمين</Btn>
                     )}
-                    {c.kind === 'مطالبة' && (c.status === 'معتمدة' || c.status === 'معتمدة جزئياً') && (
+                    {c.kind === 'مطالبة' && (c.status === 'معتمدة' || c.status === 'معتمدة جزئياً') && can('pay','claims') && (
                       <Btn size="sm" variant="success" onClick={() => remit(c)}>تسجيل تحويل {money(Number(c.approvedAmount || 0))}</Btn>
                     )}
                   </div>

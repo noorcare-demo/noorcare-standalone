@@ -118,7 +118,7 @@ export default function Staff() {
           <div className="font-display font-bold text-lg">{clinicName}</div>
           <span className="text-white/50 text-xs hidden sm:inline">لوحة الموظفين</span>
           <div className="ms-auto flex items-center gap-2">
-            <span className="text-xs bg-white/12 rounded-full px-3 py-1.5">{user.name} · {ROLE_LABEL[user.role]}</span>
+            <span className="text-xs bg-white/12 rounded-full px-3 py-1.5">{user.name} · {user.roleName || ROLE_LABEL[user.role] || user.role}</span>
             <Link to="/" className="p-2 rounded-lg hover:bg-white/12" title="الموقع العام"><Home size={17} /></Link>
             <button
               onClick={() => auth.logout().finally(() => setUser(null))}
