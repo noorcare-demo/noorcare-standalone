@@ -15,7 +15,6 @@ export default function UsersTab({ user }) {
   const [error, setError] = useState('')
 
   const load = () => db.list('users').then(setRows).catch(() => setRows([]))
-      db.list('roles').then(setRoles).catch(() => {})
   useEffect(() => { load(); db.list('employees').then(setEmployees).catch(() => {}) }, [])
 
   async function patch(username, p) {
@@ -90,6 +89,7 @@ function NewUser({ employees, onClose, onSaved }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  useEffect(() => { db.list('roles').then(setRoles).catch(() => {}) }, [])
 
   async function save() {
     setError(''); setBusy(true)
