@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { CLINIC, NAV } from '../data/clinic'
 import { applySettings } from '../lib/settings'
+import { useClinic } from '../lib/clinic'
 
 function ScrollReset({ scrollRef }) {
   const { pathname } = useLocation()
@@ -16,6 +17,7 @@ function ScrollReset({ scrollRef }) {
 }
 
 function Logo({ dark = false }) {
+  const c = useClinic()
   return (
     <Link to="/" className="flex items-center gap-3 group">
       <span className="relative grid place-items-center w-11 h-11 rounded-2xl bg-primary text-[rgb(var(--color-bg))] shadow-[0_8px_20px_-10px_rgba(14,92,79,0.8)]">
@@ -24,10 +26,10 @@ function Logo({ dark = false }) {
       </span>
       <span className="leading-tight">
         <span className={`block font-display font-bold text-lg ${dark ? 'text-[rgb(var(--color-bg))]' : 'text-primary'}`}>
-          {CLINIC.brand}
+          {c.brand}
         </span>
         <span className={`block text-[11px] tracking-wide ${dark ? 'text-[rgb(var(--color-bg))]/60' : 'text-[#15302b]/55'}`}>
-          {CLINIC.name}
+          {c.name}
         </span>
       </span>
     </Link>
@@ -35,6 +37,7 @@ function Logo({ dark = false }) {
 }
 
 export default function SiteLayout() {
+  const c = useClinic()
   const scrollRef = useRef(null)
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
@@ -131,6 +134,7 @@ export default function SiteLayout() {
 }
 
 function Footer() {
+  const c = useClinic()
   return (
     <footer className="bg-[#08261F] text-[rgb(var(--color-bg))] mt-20">
       <div className="max-w-7xl mx-auto px-5 md:px-8 py-12 grid gap-10 md:grid-cols-4">
@@ -162,15 +166,15 @@ function Footer() {
             ))}
           </ul>
           <div className="mt-5 space-y-2 text-sm text-[rgb(var(--color-bg))]/65">
-            <a href={`tel:${CLINIC.phoneHref}`} className="flex items-center gap-2 hover:text-secondary" dir="ltr"><Phone size={14} /> {CLINIC.phone}</a>
-            <a href={`mailto:${CLINIC.email}`} className="flex items-center gap-2 hover:text-secondary"><Mail size={14} /> {CLINIC.email}</a>
-            <p className="flex items-center gap-2"><MapPin size={14} /> {CLINIC.address}</p>
+            <a href={`tel:${c.phoneHref}`} className="flex items-center gap-2 hover:text-secondary" dir="ltr"><Phone size={14} /> {c.phone}</a>
+            <a href={`mailto:${c.email}`} className="flex items-center gap-2 hover:text-secondary"><Mail size={14} /> {c.email}</a>
+            <p className="flex items-center gap-2"><MapPin size={14} /> {c.address}</p>
           </div>
         </div>
       </div>
       <div className="border-t border-[rgb(var(--color-bg))]/10">
         <div className="max-w-7xl mx-auto px-5 md:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[rgb(var(--color-bg))]/45">
-          <p>© ٢٠٢٦ {CLINIC.name} — جميع الحقوق محفوظة.</p>
+          <p>© ٢٠٢٦ {c.name} — جميع الحقوق محفوظة.</p>
           <div className="flex items-center gap-5">
             <span>بيانات تجريبية لأغراض العرض</span>
             <Link to="/staff" className="hover:text-secondary transition-colors">دخول الإدارة</Link>

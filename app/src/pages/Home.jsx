@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
 import { CalendarCheck, FlaskConical, ScanLine, ArrowLeft, Clock, Phone, MapPin, Check } from 'lucide-react'
+import { useClinic } from '../lib/clinic'
 import { CLINIC, SPECIALTIES, STATS, WHY_US, LAB_TESTS, RADIOLOGY_TESTS, HERO_IMAGE, egyptian } from '../data/clinic'
 
 export default function Home() {
+  const c = useClinic()
   return (
     <div>
       {/* HERO */}
@@ -11,12 +13,12 @@ export default function Home() {
           <div className="rise">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/8 text-primary text-xs font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
-              {CLINIC.name} · الرياض
+              {c.name} · الرياض
             </span>
             <h1 className="mt-5 font-display font-bold text-[2rem] leading-[1.25] sm:text-5xl lg:text-[3.4rem] lg:leading-[1.2] text-primary">
-              {CLINIC.name}
+              {c.name}
               <span className="block mt-2 text-[#15302b] text-[1.35rem] sm:text-3xl lg:text-[2.4rem]">
-                رعاية متكاملة تحت سقف واحد
+                {c.tagline}
               </span>
             </h1>
             <p className="mt-5 text-[#15302b]/70 text-[15px] md:text-base leading-relaxed max-w-xl">
@@ -48,7 +50,7 @@ export default function Home() {
           <div className="relative rise" style={{ animationDelay: '120ms' }}>
             <div className="absolute -inset-4 rounded-[42px] bg-gradient-to-tr from-primary/12 via-secondary/10 to-transparent blur-2xl" />
             <div className="relative arch overflow-hidden bg-primary/5 shadow-[0_30px_60px_-40px_rgba(14,92,79,0.9)]">
-              <img src={HERO_IMAGE} alt="مجمع النور الطبي"
+              <img src={HERO_IMAGE} alt={c.name}
                 className="w-full h-[280px] sm:h-[360px] lg:h-[440px] object-cover" />
             </div>
             <div className="absolute -bottom-5 left-4 md:left-8 bg-[rgb(var(--color-bg))] rounded-2xl shadow-xl border border-primary/10 px-4 py-3 flex items-center gap-3">
@@ -173,7 +175,7 @@ export default function Home() {
         <div className="rounded-[32px] bg-white border border-primary/10 p-6 md:p-10">
           <div className="grid lg:grid-cols-[0.9fr_1.4fr] gap-8">
             <div>
-              <p className="text-secondary font-display font-bold text-sm">ليه مجمع النور؟</p>
+              <p className="text-secondary font-display font-bold text-sm">ليه {c.brand}؟</p>
               <h2 className="font-display font-bold text-2xl md:text-3xl text-primary mt-2 leading-snug">
                 لأن الزيارة الطبية تبدأ بالطمأنينة
               </h2>

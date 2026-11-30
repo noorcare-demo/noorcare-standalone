@@ -3,6 +3,7 @@ import { Plus, Printer, FlaskConical, ScanLine, Trash2 } from 'lucide-react'
 import { db } from '../../lib/api'
 import { SPECIALTIES, LAB_TESTS, RADIOLOGY_TESTS, CLINIC, egyptian } from '../../data/clinic'
 import BodyMap, { BODY_PARTS } from '../BodyMap'
+import { clinic } from '../../lib/clinic'
 import { Card, Btn, Badge, Empty, Modal, Field, Input, Select, Textarea, money } from '../ui'
 
 const STAGES = ['جديد', 'جاري', 'تم']
@@ -343,7 +344,7 @@ function printPrescription(v) {
     .sig{border-top:1px solid #999;padding-top:6px;width:200px;text-align:center}
   </style></head><body>
   <div class="head">
-    <div><h1>${esc(CLINIC.name)}</h1><div class="muted">${esc(CLINIC.tagline)} — ${esc(CLINIC.phone)}</div></div>
+    <div><h1>${esc(clinic().name)}</h1><div class="muted">${esc(clinic().tagline)} — ${esc(clinic().phone)}</div></div>
     <div class="rx">℞</div>
   </div>
   <table>

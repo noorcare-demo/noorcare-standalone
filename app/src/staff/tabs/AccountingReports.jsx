@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { db } from '../../lib/api'
 import { vatPct } from '../../lib/settings'
+import { clinic } from '../../lib/clinic'
 import { computeCommissions, BASES } from '../../lib/commissions'
 import { Card, Btn, Empty, Spinner, TableWrap, Th, Td, money, Input, Select, Field } from '../ui'
 
@@ -136,7 +137,7 @@ export default function AccountingReports() {
 
       <div id="print-area">
         <div className="hidden print:block mb-3">
-          <div className="font-display font-bold text-lg">مجمع النور الطبي — {label}</div>
+          <div className="font-display font-bold text-lg">{clinic().name} — {label}</div>
           <div className="text-xs">الفترة: من {from} إلى {to} — بيانات تجريبية (محاكاة)</div>
         </div>
 

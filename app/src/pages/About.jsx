@@ -2,13 +2,15 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Stethoscope } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import { ABOUT_NUMBERS, TEAM, CLINIC } from '../data/clinic'
+import { useClinic } from '../lib/clinic'
 
 export default function About() {
+  const c = useClinic()
   return (
     <div>
       <PageHeader
         eyebrow="من نحن"
-        title="مجمع النور الطبي"
+        title={c.name}
         subtitle="بدأنا في 2017 بعيادتين، واليوم صرنا مجمعًا يضم تسع تخصصات ومعملًا وقسم أشعة، يخدم أكثر من 12 ألف زيارة سنويًا."
       />
 
@@ -16,7 +18,7 @@ export default function About() {
         <div className="grid lg:grid-cols-[1.3fr_1fr] gap-8">
           <div className="space-y-5 text-[15px] text-[#15302b]/70 leading-loose">
             <p>
-              وُلد مجمع النور من فكرة بسيطة: أن يحصل المريض على التشخيص والمتابعة في مكان واحد، دون أن يتنقّل بين
+              وُلد {c.name} من فكرة بسيطة: أن يحصل المريض على التشخيص والمتابعة في مكان واحد، دون أن يتنقّل بين
               معمل هنا وأشعة هناك. لذلك جمعنا العيادات والتحاليل والأشعة تحت سقف واحد، وربطنا ملف كل مريض
               بفريقه المعالج.
             </p>

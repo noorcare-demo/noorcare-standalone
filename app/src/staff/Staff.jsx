@@ -8,6 +8,7 @@ import {
 import { auth, db } from '../lib/api'
 import { applySettings, moduleOn } from '../lib/settings'
 import { CLINIC } from '../data/clinic'
+import { useClinic } from '../lib/clinic'
 import AppointmentsTab from './tabs/Appointments'
 import VisitsTab from './tabs/Visits'
 import OrdersTab from './tabs/Orders'
@@ -63,6 +64,7 @@ const TABS = [
 const ROLE_LABEL = { admin: 'مدير النظام', doctor: 'طبيب', reception: 'استقبال', accountant: 'محاسب', employee: 'موظف' }
 
 export default function Staff() {
+  const clinicName = useClinic().name
   const [user, setUser] = useState(null)
   const [checking, setChecking] = useState(true)
   const [tab, setTab] = useState('appointments')
@@ -96,7 +98,7 @@ export default function Staff() {
     <div className="min-h-screen flex flex-col">
       <header className="bg-primary text-white shadow-lg sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-3">
-          <div className="font-display font-bold text-lg">{CLINIC.name}</div>
+          <div className="font-display font-bold text-lg">{clinicName}</div>
           <span className="text-white/50 text-xs hidden sm:inline">لوحة الموظفين</span>
           <div className="ms-auto flex items-center gap-2">
             <span className="text-xs bg-white/12 rounded-full px-3 py-1.5">{user.name} · {ROLE_LABEL[user.role]}</span>
@@ -129,6 +131,7 @@ export default function Staff() {
 }
 
 function Login({ onLogin }) {
+  const clinicName = useClinic().name
   const [form, setForm] = useState({ username: '', password: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -152,7 +155,7 @@ function Login({ onLogin }) {
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
           <div className="w-16 h-16 mx-auto rounded-3xl bg-primary text-white grid place-items-center shadow-xl mb-3"><Lock size={26} /></div>
-          <h1 className="font-display font-bold text-2xl text-primary">{CLINIC.name}</h1>
+          <h1 className="font-display font-bold text-2xl text-primary">{clinicName}</h1>
           <p className="text-sm text-primary/60 mt-1">دخول الموظفين</p>
         </div>
         <form onSubmit={submit} className="bg-white rounded-2xl shadow-xl border border-primary/10 p-6 space-y-4">

@@ -280,10 +280,13 @@ function notify(mrn, channel, step, text, ref) {
   return row
 }
 
+// اسم المجمع كما هو محفوظ في إعدادات الإدارة — يُستخدم في كل رسائل النظام
+const clinicName = () => (getSettings().clinicName || 'المجمع الطبي')
+
 function notifyBooking(b) {
   const p = db.patients.find((x) => digits(x.phone) === digits(b.phone)) || {}
   notify(p.mrn || b.mrn || '', 'واتساب', 'تأكيد الحجز',
-    `مرحباً ${b.name}، تم تأكيد حجزك في مجمع النور الطبي — ${b.clinic || b.service || ''}${b.doctor && b.doctor !== '—' ? ' مع ' + b.doctor : ''} يوم ${b.date} الساعة ${b.time}. رقم حجزك ${b.ref}.`, b.ref)
+    `مرحباً ${b.name}، تم تأكيد حجزك في ${clinicName()} — ${b.clinic || b.service || ''}${b.doctor && b.doctor !== '—' ? ' مع ' + b.doctor : ''} يوم ${b.date} الساعة ${b.time}. رقم حجزك ${b.ref}.`, b.ref)
 }
 
 // يربط الحجز بملف مريض قائم بنفس رقم الجوال، أو ينشئ ملفاً مبدئياً — حتى يظهر حجز الموقع في قائمة المرضى وملف المريض
@@ -310,7 +313,7 @@ function ensureBookingPatient(b, user) {
 function notifyReminder(b) {
   const p = db.patients.find((x) => digits(x.phone) === digits(b.phone)) || {}
   notify(p.mrn || '', 'واتساب', 'تذكير بالموعد',
-    `تذكير: لديك موعد في مجمع النور الطبي يوم ${b.date} الساعة ${b.time} — ${b.clinic || ''}${b.doctor ? ' مع ' + b.doctor : ''}. رقم الحجز ${b.ref}. نرجو الحضور قبل الموعد بعشر دقائق.`, b.ref)
+    `تذكير: لديك موعد في ${clinicName()} يوم ${b.date} الساعة ${b.time} — ${b.clinic || ''}${b.doctor ? ' مع ' + b.doctor : ''}. رقم الحجز ${b.ref}. نرجو الحضور قبل الموعد بعشر دقائق.`, b.ref)
 }
 
 function notifyCheckin(v) {
@@ -320,7 +323,7 @@ function notifyCheckin(v) {
 
 function notifyVisitDone(v) {
   notify(v.mrn, 'بريد إلكتروني', 'انتهاء الزيارة',
-    `شكراً لزيارتك مجمع النور الطبي. انتهت زيارتك لعيادة ${v.specialty} مع ${v.doctor}.${v.followUp ? ' موعد المتابعة: ' + v.followUp + '.' : ''} نتمنى لك دوام الصحة.`, v.visitId)
+    `شكراً لزيارتك ${clinicName()}. انتهت زيارتك لعيادة ${v.specialty} مع ${v.doctor}.${v.followUp ? ' موعد المتابعة: ' + v.followUp + '.' : ''} نتمنى لك دوام الصحة.`, v.visitId)
 }
 
 function notifyResults(o) {
@@ -330,7 +333,7 @@ function notifyResults(o) {
 
 function notifyPayment(inv) {
   notify(inv.mrn, 'بريد إلكتروني', 'تأكيد الدفع',
-    `تم استلام دفعتك بقيمة ${Number(inv.collected != null ? inv.collected : inv.total).toLocaleString('en')} ر.س ${inv.payMethod === 'بنكي' ? `بالبطاقة البنكية (${inv.cardBrand || ''} ****${inv.cardLast4 || ''})` : 'نقداً'} عن فاتورة ${inv.id}${inv.insurerShare ? ` (يغطي ${inv.insurer} الباقي: ${Number(inv.insurerShare).toLocaleString('en')} ر.س)` : ''}. شكراً لثقتك — مجمع النور الطبي.`, inv.id)
+    `تم استلام دفعتك بقيمة ${Number(inv.collected != null ? inv.collected : inv.total).toLocaleString('en')} ر.س ${inv.payMethod === 'بنكي' ? `بالبطاقة البنكية (${inv.cardBrand || ''} ****${inv.cardLast4 || ''})` : 'نقداً'} عن فاتورة ${inv.id}${inv.insurerShare ? ` (يغطي ${inv.insurer} الباقي: ${Number(inv.insurerShare).toLocaleString('en')} ر.س)` : ''}. شكراً لثقتك — ${clinicName()}.`, inv.id)
 }
 
 const INSURER_COVERAGE = { 'التعاونية': 80, 'بوبا العربية': 80, 'ميدغلف': 75, 'الراجحي تكافل': 80, 'ملاذ': 70 }
@@ -377,7 +380,7 @@ const PAYROLL_PROFILES = {
 }
 
 const DEFAULT_SETTINGS = {
-  id: 'main', clinicName: 'مجمع النور الطبي', tagline: 'رعاية متكاملة تحت سقف واحد',
+  id: 'main', clinicName: 'مجمع النور الطبي', brand: 'نور كير', tagline: 'رعاية متكاملة تحت سقف واحد',
   phone: '+966 11 555 0100', email: 'info@clinic-demo.example', address: 'الرياض، السعودية (بيانات تجريبية)',
   currency: 'ر.س', vatRate: 15, country: 'SA',
   modules: {
@@ -1044,7 +1047,7 @@ async function handleApi(req, res, url) {
   if (url.pathname === '/api/public' && req.method === 'GET') {
     const s = getSettings()
     return send(res, 200, {
-      clinicName: s.clinicName, tagline: s.tagline, phone: s.phone, email: s.email,
+      clinicName: s.clinicName, brand: s.brand, tagline: s.tagline, phone: s.phone, email: s.email,
       address: s.address, currency: s.currency, vatRate: s.vatRate, country: s.country,
     })
   }
@@ -1132,7 +1135,12 @@ async function handleApi(req, res, url) {
     const sum = (rows, f) => rows.reduce((s, r) => s + (Number(r[f]) || 0), 0)
     const by = (rows, f) => rows.reduce((m, r) => { const k = r[f] || '—'; m[k] = (m[k] || 0) + 1; return m }, {})
     const sumBy = (rows, f, val) => rows.reduce((m, r) => { const k = r[f] || '—'; m[k] = (m[k] || 0) + (Number(r[val]) || 0); return m }, {})
+    // أرقام قائمة الدخل من دفتر اليومية — نفس أرقام تقرير قائمة الدخل، حتى لا يختلف صافي الربح بين الشاشات
+    const ledgerNet = (prefix) => db.journal.reduce((s, e) => s + (e.lines || []).reduce((x, l) => x + ((String(l.account || '').startsWith(prefix)) ? (Number(l.debit) || 0) - (Number(l.credit) || 0) : 0), 0), 0)
+    const ledgerRevenue = -ledgerNet('4')
+    const ledgerExpense = ledgerNet('5')
     return send(res, 200, {
+      accounting: { revenue: ledgerRevenue, expenses: ledgerExpense, net: ledgerRevenue - ledgerExpense, basis: 'accrual' },
       revenue: {
         total: sum(db.invoices.filter((i) => i.status === 'مدفوعة'), 'total'),
         outstanding: sum(db.invoices.filter((i) => i.status !== 'مدفوعة'), 'total'),
@@ -1302,5 +1310,5 @@ http.createServer((req, res) => {
     serveStatic(req, res, url)
   }
 }).listen(PORT, HOST, () => {
-  console.log(`مجمع النور الطبي — يعمل الآن على http://localhost:${PORT}`)
+  console.log(`${getSettings().clinicName || 'المجمع الطبي'} — يعمل الآن على http://localhost:${PORT}`)
 })

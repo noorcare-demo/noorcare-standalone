@@ -7,6 +7,7 @@ import QRCode from 'qrcode'
 
 const INSURER_COVERAGE = { 'التعاونية': 80, 'بوبا العربية': 80, 'ميدغلف': 75, 'الراجحي تكافل': 80, 'ملاذ': 70 }
 const covFor = (ins) => INSURER_COVERAGE[ins] || 80
+import { clinic } from '../../lib/clinic'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 
 export default function InvoicesTab() {
@@ -210,7 +211,7 @@ function InvoiceView({ inv, onClose }) {
     <Modal title={`فاتورة ${inv.id}`} onClose={onClose}>
       <div className="space-y-3 text-sm">
         <div className="flex justify-between text-primary/70">
-          <span>{CLINIC.name}</span><span dir="ltr">{inv.date}</span>
+          <span>{clinic().name}</span><span dir="ltr">{inv.date}</span>
         </div>
         <div className="bg-primary/4 rounded-xl p-3">
           <b>{inv.patientName}</b> ({inv.mrn}) — {inv.visitId ? `زيارة ${inv.visitId}` : 'فاتورة مباشرة بدون زيارة'}
@@ -286,7 +287,7 @@ function ZatcaBlock({ inv }) {
   useEffect(() => {
     const ts = new Date(inv.paidAt || inv.date || Date.now()).toISOString()
     const payload = zatcaTLV({
-      seller: CLINIC.name,
+      seller: clinic().name,
       vatNo: CLINIC.vatNo,
       ts,
       total: Number(inv.total || 0).toFixed(2),

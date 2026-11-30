@@ -55,7 +55,8 @@ export default function SettingsTab() {
       <Card className="p-4 space-y-3">
         <h3 className="font-bold text-primary flex items-center gap-2"><Building2 size={16} /> بيانات المجمع</h3>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="اسم المجمع"><Input value={s.clinicName || ''} onChange={set('clinicName')} /></Field>
+          <Field label="اسم المجمع (اسم العميل)"><Input value={s.clinicName || ''} onChange={set('clinicName')} /></Field>
+          <Field label="الاسم المختصر"><Input value={s.brand || ''} onChange={set('brand')} /></Field>
           <Field label="الشعار النصي"><Input value={s.tagline || ''} onChange={set('tagline')} /></Field>
           <Field label="الهاتف"><Input value={s.phone || ''} onChange={set('phone')} dir="ltr" /></Field>
           <Field label="البريد"><Input value={s.email || ''} onChange={set('email')} dir="ltr" /></Field>
