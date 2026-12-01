@@ -3,6 +3,7 @@ import { db } from '../../lib/api'
 import PatientCard from '../PatientCard'
 import { Card, Btn, Badge, Empty, Spinner, useAsync, TableWrap, Th, Td } from '../ui'
 import { ListOrdered, RefreshCw, CalendarClock } from 'lucide-react'
+import { can } from '../../lib/session'
 
 const STAGES = ['جديد', 'جاري', 'تم']
 
