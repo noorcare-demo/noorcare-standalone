@@ -11,6 +11,7 @@ import { clinic } from '../../lib/clinic'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { printInvoiceWithQR } from '../../lib/print'
 import PatientPicker from '../PatientPicker'
+import AllocateModal from '../AllocateModal'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, TableWrap, Th, Td, money } from '../ui'
 import { can } from '../../lib/session'
 
@@ -21,6 +22,7 @@ export default function InvoicesTab() {
   const [showDirect, setShowDirect] = useState(false)
   const [view, setView] = useState(null)
   const [paying, setPaying] = useState(null)
+  const [showAlloc, setShowAlloc] = useState(false)
   const [filter, setFilter] = useState('الكل')
   const [q, setQ] = useState('')
 
@@ -37,9 +39,12 @@ export default function InvoicesTab() {
 
   if (!rows) return <Spinner />
   const uninvoiced = visits.filter((v) => !rows.some((i) => i.visitId === v.visitId))
+  const owedOf = (i) => (i.insurer && i.insurer !== 'نقدي')
+    ? (Number(i.patientShare) || (Number(i.total) - Math.round(Number(i.total) * (i.coveragePct || covFor(i.insurer))) / 100)) : Number(i.total)
   const totals = {
-    paid: filtered.filter((i) => i.status === 'مدفوعة').reduce((s, i) => s + i.total, 0),
-    open: filtered.filter((i) => i.status !== 'مدفوعة').reduce((s, i) => s + i.total, 0),
+    paid: filtered.filter((i) => i.status === 'مدفوعة').reduce((s, i) => s + i.total, 0)
+      + filtered.filter((i) => i.status === 'مدفوعة جزئياً').reduce((s, i) => s + (Number(i.paidAmount) || 0), 0),
+    open: filtered.filter((i) => i.status !== 'مدفوعة').reduce((s, i) => s + (i.status === 'مدفوعة جزئياً' ? Math.max(0, owedOf(i) - (Number(i.paidAmount) || 0)) : i.total), 0),
   }
 
   async function onPaid(inv) {
@@ -55,10 +60,11 @@ export default function InvoicesTab() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-xl text-primary">الفواتير <span className="text-sm text-primary/50">({rows.length})</span></h2>
         <div className="flex gap-2 items-center flex-wrap">
-          {['الكل', 'مدفوعة', 'غير مدفوعة', 'نقدي', 'تأمين'].map((f) => (
+          {['الكل', 'مدفوعة', 'مدفوعة جزئياً', 'غير مدفوعة', 'نقدي', 'تأمين'].map((f) => (
             <button key={f} onClick={() => setFilter(f)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${filter === f ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}>{f}</button>
           ))}
+          {can('pay','invoices') && <Btn variant="success" onClick={() => setShowAlloc(true)}><Banknote size={15} /> تحصيل على الحساب</Btn>}
           {can('add','invoices') && <Btn onClick={() => setShowNew(true)} disabled={uninvoiced.length === 0}><Plus size={15} /> فاتورة من زيارة</Btn>}
           {can('add','invoices') && <Btn variant="secondary" onClick={() => setShowDirect(true)}><FilePlus2 size={15} /> فاتورة بدون زيارة</Btn>}
         </div>
@@ -67,7 +73,7 @@ export default function InvoicesTab() {
       <ListToolbar
         page="invoices"
         q={q} setQ={setQ} placeholder="ابحث برقم الفاتورة أو اسم المريض أو رقم الملف"
-        chips={['الكل', 'مدفوعة', 'غير مدفوعة', 'نقدي', 'تأمين'].map((f) => ({ label: f, active: filter === f, onClick: () => setFilter(f) }))}
+        chips={['الكل', 'مدفوعة', 'مدفوعة جزئياً', 'غير مدفوعة', 'نقدي', 'تأمين'].map((f) => ({ label: f, active: filter === f, onClick: () => setFilter(f) }))}
         exportName={`invoices-${new Date().toISOString().slice(0, 10)}`} exportTitle="قائمة الفواتير"
         exportHeaders={['الفاتورة', 'التاريخ', 'المريض', 'رقم الملف', 'النوع', 'الإجمالي', 'الحالة']}
         exportRows={filtered.map((i) => [i.id, i.date, i.patientName, i.mrn, i.kind + (i.insurer && i.insurer !== 'نقدي' ? ' — ' + i.insurer : ''), i.total, i.status])}
@@ -97,7 +103,7 @@ export default function InvoicesTab() {
                     <div className="text-[10px] text-sky-700 mt-0.5">تأمين {money(Number(i.insurerShare) || Math.round(Number(i.total) * (i.coveragePct || covFor(i.insurer))) / 100)} + مريض {money(Number(i.patientShare) || (Number(i.total) - Math.round(Number(i.total) * (i.coveragePct || covFor(i.insurer))) / 100))}</div>
                   )}
                 </Td>
-                <Td><Badge>{i.status}</Badge>{i.status === 'مدفوعة' && <div className="text-[10px] text-primary/50 mt-0.5">{i.payMethod === 'بنكي' ? `بطاقة ${i.cardBrand || ''} ****${i.cardLast4 || ''}` : 'نقدي'}</div>}</Td>
+                <Td><Badge>{i.status}</Badge>{i.status === 'مدفوعة جزئياً' && <div className="text-[10px] text-amber-700 mt-0.5">مسدد {money(i.paidAmount)} · متبقي {money(Math.max(0, owedOf(i) - (Number(i.paidAmount) || 0)))}</div>}{i.status === 'مدفوعة' && <div className="text-[10px] text-primary/50 mt-0.5">{i.payMethod === 'بنكي' ? `بطاقة ${i.cardBrand || ''} ****${i.cardLast4 || ''}` : 'نقدي'}</div>}</Td>
                 <Td>
                   <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                     {can('print','invoices') && (<Btn size="sm" variant="ghost" onClick={() => setView(i)}><Printer size={13} /></Btn>)}
@@ -128,6 +134,7 @@ export default function InvoicesTab() {
       )}
 
       {showDirect && <DirectInvoice onClose={() => setShowDirect(false)} onSaved={() => { setShowDirect(false); load() }} />}
+      {showAlloc && <AllocateModal kind="patient" onClose={() => setShowAlloc(false)} onDone={load} />}
       {paying && <PayModal inv={paying} onClose={() => setPaying(null)} onPaid={onPaid} />}
       {view && <InvoiceView inv={view} onClose={() => setView(null)} />}
     </div>

@@ -56,7 +56,7 @@ const BADGE = {
   'مؤكد': 'bg-sky-50 text-sky-700', 'وصل': 'bg-emerald-50 text-emerald-700', 'ملغي': 'bg-red-50 text-red-600',
   'جديد': 'bg-sky-50 text-sky-700', 'جاري': 'bg-amber-50 text-amber-700', 'تم': 'bg-emerald-50 text-emerald-700',
   'مدفوع': 'bg-emerald-50 text-emerald-700', 'غير مدفوع': 'bg-red-50 text-red-600',
-  'مدفوعة': 'bg-emerald-50 text-emerald-700', 'غير مدفوعة': 'bg-red-50 text-red-600',
+  'مدفوعة': 'bg-emerald-50 text-emerald-700', 'غير مدفوعة': 'bg-red-50 text-red-600', 'مدفوعة جزئياً': 'bg-amber-50 text-amber-700', 'مدفوع جزئياً': 'bg-amber-50 text-amber-700',
   'معتمدة': 'bg-emerald-50 text-emerald-700', 'قيد الانتظار': 'bg-amber-50 text-amber-700', 'مرفوضة': 'bg-red-50 text-red-600',
   'تم الطلب': 'bg-slate-100 text-slate-600', 'مع الفني': 'bg-sky-50 text-sky-700',
   'جاري التنفيذ': 'bg-amber-50 text-amber-700', 'النتيجة جاهزة': 'bg-violet-50 text-violet-700',

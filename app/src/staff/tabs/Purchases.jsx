@@ -4,6 +4,7 @@ import { db } from '../../lib/api'
 import ListToolbar, { applyFilters } from '../ListToolbar'
 import { Card, Btn, Badge, Empty, Spinner, Modal, Field, Input, Select, Textarea, TableWrap, Th, Td, money } from '../ui'
 import { can } from '../../lib/session'
+import AllocateModal from '../AllocateModal'
 
 const PO_BADGE_NOTE = { 'مسودة': 'bg-slate-100 text-slate-600', 'مرسل': 'bg-sky-50 text-sky-700', 'مستلم جزئياً': 'bg-amber-50 text-amber-700', 'مستلم': 'bg-emerald-50 text-emerald-700', 'ملغي': 'bg-red-50 text-red-600' }
 
@@ -23,6 +24,7 @@ export default function PurchasesTab() {
   const [receive, setReceive] = useState(null)
   const [error, setError] = useState('')
   const [paying, setPaying] = useState(null)
+  const [showAlloc, setShowAlloc] = useState(false)
   const [payForm, setPayForm] = useState({ amount: '', method: 'نقدي', date: new Date().toISOString().slice(0, 10), ref: '' })
   const [payErr, setPayErr] = useState('')
   const [payBusy, setPayBusy] = useState(false)
@@ -66,6 +68,7 @@ export default function PurchasesTab() {
             <button onClick={() => setView('orders')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === 'orders' ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}><Truck size={13} /> أوامر الشراء</button>
             <button onClick={() => setView('suppliers')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${view === 'suppliers' ? 'bg-primary text-white' : 'bg-primary/6 text-primary/70 hover:bg-primary/12'}`}><Users2 size={13} /> الموردون ({suppliers.length})</button>
           </div>
+          {can('pay','purchases') && <Btn variant="success" onClick={() => setShowAlloc(true)}>سداد على الحساب</Btn>}
           {view === 'orders'
             ? can('add','purchases') && <Btn onClick={() => setShowNew(true)} disabled={!suppliers.length}><Plus size={15} /> أمر شراء جديد</Btn>
             : can('add','suppliers') && <Btn onClick={() => setShowSup(true)}><Plus size={15} /> مورد جديد</Btn>}
@@ -75,7 +78,7 @@ export default function PurchasesTab() {
       <ListToolbar
         page="purchases"
         q={q} setQ={setQ} placeholder={view === 'orders' ? 'ابحث برقم الأمر أو المورد' : 'ابحث باسم المورد أو الهاتف'}
-        filters={view === 'orders' ? [{ key: 'billStatus', options: ['مفوتر', 'غير مفوتر', 'مدفوع'] }] : []}
+        filters={view === 'orders' ? [{ key: 'billStatus', options: ['مفوتر', 'غير مفوتر', 'مدفوع جزئياً', 'مدفوع'] }] : []}
         value={f} onChange={(k, v) => (k ? setF({ ...f, [k]: v }) : setF({}))}
         exportName={`${view}-${new Date().toISOString().slice(0, 10)}`}
         exportTitle={view === 'orders' ? 'أوامر الشراء' : 'الموردون'}
@@ -91,6 +94,8 @@ export default function PurchasesTab() {
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 text-sm text-red-700 font-semibold">{error}</div>}
+
+      {showAlloc && <AllocateModal kind="supplier" onClose={() => setShowAlloc(false)} onDone={load} />}
 
       {paying && (
         <Modal title={`سداد فاتورة مورد — ${paying.billId || paying.poId}`} onClose={() => setPaying(null)} wide>

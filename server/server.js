@@ -202,6 +202,7 @@ const ACTION_ROLES = {
   'invoice-from-visit': ['admin', 'reception'],
   'invoice-direct': ['admin', 'reception'],
   'pay-invoice': ['admin', 'reception', 'accountant'],
+  'invoice-allocate': ['admin', 'reception', 'accountant'],
   'nphies-eligibility': ['admin', 'reception', 'accountant'],
   'claim-submit-nphies': ['admin', 'reception', 'accountant'],
   'claim-insurer-decision': ['admin', 'reception', 'accountant'],
@@ -211,6 +212,7 @@ const ACTION_ROLES = {
   'po-receive': ['admin', 'accountant'],
   'po-bill': ['admin', 'accountant'],
   'bill-pay': ['admin', 'accountant'],
+  'bill-allocate': ['admin', 'accountant'],
   'ticket-invoice': ['admin', 'accountant', 'hr'],
 }
 
@@ -311,7 +313,7 @@ const ACTION_PERM = {
   'claim-insurer-decision': ['claims', 'approve'], 'claim-remittance': ['claims', 'pay'],
   'fingerprint-punch': ['attendance', 'add'], 'pay-invoice': ['invoices', 'pay'],
   'po-send': ['purchases', 'edit'], 'po-receive': ['purchases', 'edit'], 'po-bill': ['purchases', 'add'],
-  'bill-pay': ['purchases', 'pay'], 'ticket-invoice': ['tickets', 'approve'],
+  'bill-pay': ['purchases', 'pay'], 'bill-allocate': ['purchases', 'pay'], 'invoice-allocate': ['invoices', 'pay'], 'ticket-invoice': ['tickets', 'approve'],
 }
 
 // ------------------------------------------------------------------ http
@@ -592,6 +594,89 @@ function journalExpense(e) {
   ])
 }
 
+
+// ---------- تحصيل/سداد على الحساب: توزيع مبلغ واحد على الفواتير المفتوحة الأقدم فالأحدث
+const r2 = (n) => Math.round(Number(n) * 100) / 100
+
+function invOwed(inv) {
+  if (inv.insurer && inv.insurer !== 'نقدي') {
+    if (inv.patientShare != null && inv.insurerShare != null) return r2(inv.patientShare)
+    const pct = Number(inv.coveragePct) || coverageFor(inv.insurer)
+    return r2(Number(inv.total) - Math.round(Number(inv.total) * pct) / 100)
+  }
+  return r2(inv.total)
+}
+function invRemaining(inv) { return Math.max(0, r2(invOwed(inv) - Number(inv.paidAmount || 0))) }
+
+function applyInvoicePayment(inv, amount, method, user, date) {
+  const today = date || new Date().toISOString().slice(0, 10)
+  inv.payments = Array.isArray(inv.payments) ? inv.payments : []
+  const pay = {
+    payId: `PAY-${inv.id}-${inv.payments.length + 1}`, date: today, amount: r2(amount), method,
+    by: (user && (user.name || user.username)) || '', at: new Date().toISOString(),
+  }
+  inv.payments.push(pay)
+  inv.paidAmount = r2(Number(inv.paidAmount || 0) + pay.amount)
+  inv.collected = inv.paidAmount
+  inv.payMethod = method
+  const bank = method === 'بنكي'
+  postJournal('payment', pay.payId, `تحصيل على الحساب ${inv.id} — ${inv.patientName} (${bank ? 'بنكي' : 'نقدي'})`, today, [
+    { account: bank ? '1120' : '1110', debit: pay.amount, credit: 0, label: bank ? 'تحصيل بنكي' : 'تحصيل نقدي' },
+    { account: '1130', debit: 0, credit: pay.amount, label: inv.insurerShare || (inv.insurer && inv.insurer !== 'نقدي') ? 'سداد ذمم — حصة المريض' : 'سداد ذمم' },
+  ])
+  if (invRemaining(inv) > 0.001) { inv.status = 'مدفوعة جزئياً'; return pay }
+  inv.status = 'مدفوعة'
+  inv.paidAt = new Date().toISOString()
+  if (bank) { inv.cardBrand = ''; inv.cardLast4 = ''; inv.simulated = true }
+  if (inv.insurer && inv.insurer !== 'نقدي') {
+    const pct = Number(inv.coveragePct) || coverageFor(inv.insurer)
+    const share = Math.round(Number(inv.total) * pct) / 100
+    inv.coveragePct = pct
+    inv.insurerShare = share
+    inv.patientShare = Math.round((Number(inv.total) - share) * 100) / 100
+    inv.collected = inv.patientShare
+    if (!inv.claimId) {
+      const claim = {
+        claimId: nextId(db.claims, 'claimId', 'CLM-', 3), kind: 'مطالبة',
+        mrn: inv.mrn, patientName: inv.patientName, insurer: inv.insurer,
+        service: `فاتورة ${inv.id} — ${inv.kind}`, amount: share, status: 'مقدمة',
+        date: today, invoiceId: inv.id,
+        note: 'أُنشئت تلقائياً عند تحصيل حصة المريض', simulated: true,
+        createdAt: new Date().toISOString(),
+      }
+      db.claims.push(claim)
+      inv.claimId = claim.claimId
+    }
+  } else {
+    inv.collected = inv.total
+  }
+  notifyPayment(inv)
+  return pay
+}
+
+function billRemaining(po) {
+  const paid = (Array.isArray(po.payments) ? po.payments : []).reduce((s, p) => s + Number(p.amount || 0), 0)
+  return Math.max(0, r2(Number(po.billTotal || 0) - paid))
+}
+function applyBillPayment(po, amount, method, date, ref, user) {
+  po.payments = Array.isArray(po.payments) ? po.payments : []
+  const total = Number(po.billTotal || 0)
+  const payment = {
+    payId: `PAY-${po.poId}-${po.payments.length + 1}`,
+    date: date || new Date().toISOString().slice(0, 10),
+    amount: r2(amount), method, ref: ref || '',
+    by: (user && (user.name || user.username)) || '', at: new Date().toISOString(),
+  }
+  po.payments.push(payment)
+  const paidNow = po.payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+  po.paidAmount = r2(paidNow)
+  po.dueAmount = r2(total - paidNow)
+  po.billStatus = po.dueAmount <= 0.001 ? 'مدفوع' : 'مدفوع جزئياً'
+  po.paidDate = payment.date
+  journalBillPay(po, payment)
+  return payment
+}
+
 function journalPoBill(po) {
   return postJournal('po-bill', po.poId, `فاتورة مورد ${po.billId} — ${po.supName} (أمر شراء ${po.poId})`, po.billDate, [
     { account: '1140', debit: po.billTotal, credit: 0, label: 'إضافة للمخزون' },
@@ -607,7 +692,7 @@ function journalBillPay(po, payment) {
   }
   if (!(Number(p.amount) > 0)) return null
   const bank = p.method === 'بنكي'
-  return postJournal('bill-pay', po.poId, `سداد مورد ${po.supName} — ${po.billId} (${bank ? 'تحويل بنكي' : 'نقدي'})`, p.date, [
+  return postJournal('bill-pay', p.payId || po.poId, `سداد مورد ${po.supName} — ${po.billId} (${bank ? 'تحويل بنكي' : 'نقدي'})`, p.date, [
     { account: '2210', debit: Number(p.amount), credit: 0, label: 'سداد مستحقات مورد' },
     { account: bank ? '1120' : '1110', debit: 0, credit: Number(p.amount), label: bank ? 'صرف من البنك' : 'صرف من الخزينة' },
   ])
@@ -986,6 +1071,11 @@ function runAction(name, body, user) {
     if (!inv) return [404, { error: 'الفاتورة غير موجودة' }]
     if (inv.status === 'مدفوعة') return [400, { error: 'الفاتورة مدفوعة بالفعل' }]
     const method = body.method === 'بنكي' ? 'بنكي' : 'نقدي'
+    if (Number(inv.paidAmount) > 0) {
+      applyInvoicePayment(inv, invRemaining(inv), method, user)
+      saveDb()
+      return [200, inv]
+    }
     inv.status = 'مدفوعة'
     inv.payMethod = method
     inv.paidAt = new Date().toISOString()
@@ -1020,6 +1110,63 @@ function runAction(name, body, user) {
     notifyPayment(inv)
     saveDb()
     return [200, inv]
+  }
+
+
+  if (name === 'invoice-allocate') {
+    const mrn = String(body.mrn || '')
+    const amount = r2(body.amount)
+    if (!mrn) return [400, { error: 'اختر المريض' }]
+    if (!(amount > 0)) return [400, { error: 'اكتب مبلغاً صحيحاً' }]
+    const open = db.invoices
+      .filter((i) => i.mrn === mrn && i.status !== 'مدفوعة' && invRemaining(i) > 0.001)
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)))
+    if (!open.length) return [400, { error: 'لا توجد فواتير مفتوحة لهذا المريض' }]
+    const totalDue = r2(open.reduce((s, i) => s + invRemaining(i), 0))
+    if (amount > totalDue + 0.001) return [400, { error: `المبلغ أكبر من إجمالي المستحق (${totalDue})` }]
+    let left = amount
+    const plan = []
+    for (const inv of open) {
+      if (left <= 0.001) break
+      const rem = invRemaining(inv)
+      const apply = r2(Math.min(left, rem))
+      plan.push({ id: inv.id, date: inv.date, owed: invOwed(inv), paidBefore: r2(inv.paidAmount || 0), remainingBefore: rem, apply, remainingAfter: r2(rem - apply), statusAfter: r2(rem - apply) <= 0.001 ? 'مدفوعة' : 'مدفوعة جزئياً' })
+      left = r2(left - apply)
+    }
+    if (body.preview) return [200, { preview: true, amount, totalDue, allocations: plan }]
+    const method = body.method === 'بنكي' ? 'بنكي' : 'نقدي'
+    for (const p of plan) applyInvoicePayment(db.invoices.find((x) => x.id === p.id), p.apply, method, user, body.date)
+    audit(user, 'تحصيل على الحساب', 'invoices', mrn)
+    saveDb()
+    return [200, { preview: false, amount, totalDue, allocations: plan }]
+  }
+
+  if (name === 'bill-allocate') {
+    const supId = String(body.supId || '')
+    const amount = r2(body.amount)
+    if (!supId) return [400, { error: 'اختر المورد' }]
+    if (!(amount > 0)) return [400, { error: 'اكتب مبلغاً صحيحاً' }]
+    const open = db.purchases
+      .filter((p) => p.supId === supId && p.billId && p.billStatus !== 'مدفوع' && billRemaining(p) > 0.001)
+      .sort((a, b) => String(a.billDate || a.date).localeCompare(String(b.billDate || b.date)) || String(a.poId).localeCompare(String(b.poId)))
+    if (!open.length) return [400, { error: 'لا توجد فواتير مفتوحة لهذا المورد' }]
+    const totalDue = r2(open.reduce((s, p) => s + billRemaining(p), 0))
+    if (amount > totalDue + 0.001) return [400, { error: `المبلغ أكبر من إجمالي المستحق (${totalDue})` }]
+    let left = amount
+    const plan = []
+    for (const po of open) {
+      if (left <= 0.001) break
+      const rem = billRemaining(po)
+      const apply = r2(Math.min(left, rem))
+      plan.push({ id: po.billId, poId: po.poId, date: po.billDate || po.date, owed: r2(po.billTotal), paidBefore: r2(po.billTotal - rem), remainingBefore: rem, apply, remainingAfter: r2(rem - apply), statusAfter: r2(rem - apply) <= 0.001 ? 'مدفوع' : 'مدفوع جزئياً' })
+      left = r2(left - apply)
+    }
+    if (body.preview) return [200, { preview: true, amount, totalDue, allocations: plan }]
+    const method = body.method === 'بنكي' ? 'بنكي' : 'نقدي'
+    for (const p of plan) applyBillPayment(db.purchases.find((x) => x.poId === p.poId), p.apply, method, body.date, body.ref, user)
+    audit(user, 'سداد على الحساب', 'purchases', supId)
+    saveDb()
+    return [200, { preview: false, amount, totalDue, allocations: plan }]
   }
 
   if (name === 'po-send') {
@@ -1357,8 +1504,8 @@ async function handleApi(req, res, url) {
     return send(res, 200, {
       accounting: { revenue: ledgerRevenue, expenses: ledgerExpense, net: ledgerRevenue - ledgerExpense, basis: 'accrual' },
       revenue: {
-        total: sum(db.invoices.filter((i) => i.status === 'مدفوعة'), 'total'),
-        outstanding: sum(db.invoices.filter((i) => i.status !== 'مدفوعة'), 'total'),
+        total: sum(db.invoices.filter((i) => i.status === 'مدفوعة'), 'total') + sum(db.invoices.filter((i) => i.status !== 'مدفوعة'), 'paidAmount'),
+        outstanding: sum(db.invoices.filter((i) => i.status !== 'مدفوعة'), 'total') - sum(db.invoices.filter((i) => i.status !== 'مدفوعة'), 'paidAmount'),
         byKind: sumBy(db.invoices, 'kind', 'total'),
         byMonth: sumBy(db.invoices, 'date', 'total'),
       },

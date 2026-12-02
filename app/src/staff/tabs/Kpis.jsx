@@ -28,8 +28,8 @@ export default function KpisTab() {
 
   const paid = invoices.filter((i) => i.status === 'مدفوعة')
   const unpaid = invoices.filter((i) => i.status !== 'مدفوعة')
-  const revenue = paid.reduce((s, i) => s + (Number(i.total) || 0), 0)
-  const outstanding = unpaid.reduce((s, i) => s + (Number(i.total) || 0), 0)
+  const revenue = paid.reduce((s, i) => s + (Number(i.total) || 0), 0) + unpaid.reduce((s, i) => s + (Number(i.paidAmount) || 0), 0)
+  const outstanding = unpaid.reduce((s, i) => s + (Number(i.total) || 0) - (Number(i.paidAmount) || 0), 0)
   const avgInvoice = paid.length ? Math.round(revenue / paid.length) : 0
   const collectionRate = revenue + outstanding ? Math.round((revenue / (revenue + outstanding)) * 100) : 0
   const payrollCost = payroll.reduce((s, p) => s + (Number(p.gross) || 0) - (Number(p.attDeductions) || 0) + (Number(p.gosiEmployer) || 0), 0)
